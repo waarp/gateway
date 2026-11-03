@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :feature:`828` La passerelle mesure le débit de ses transferts, reçu et émis,
+  en moyenne sur les trente dernières secondes ; SNMP l'expose par les objets
+  ``incomingThroughput`` et ``outgoingThroughput`` de la MIB, jusqu'ici
+  prévus sans valeur.
 * :bug:`918` Un avertissement est désormais logué lorsqu'un import comprend un
   serveur, partenaire ou compte configuré avec un mot de passe vide.
 * :bug:`915` Les requêtes REST de mise à jour de services (client, serveur et
