@@ -6,8 +6,8 @@ import (
 
 	"github.com/gorilla/mux"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/internal"
-	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/v2/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 )

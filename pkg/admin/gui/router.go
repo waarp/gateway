@@ -8,9 +8,9 @@ import (
 
 	"github.com/gorilla/mux"
 
-	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/v2/backend"
-	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/v2/backend/constants"
-	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/v2/backend/handlers/login"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/login"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
 )

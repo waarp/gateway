@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/v2/frontend"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/frontend"
 )
 
 var (

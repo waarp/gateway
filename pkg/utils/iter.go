@@ -1,6 +1,13 @@
 package utils
 
-import "iter"
+import (
+	"iter"
+	"slices"
+)
+
+func EmptySeq[T any]() iter.Seq[T] {
+	return func(func(T) bool) {}
+}
 
 func Count[T any](seq iter.Seq[T]) int {
 	n := 0
@@ -18,4 +25,18 @@ func Count2[K, V any](seq iter.Seq2[K, V]) int {
 	}
 
 	return n
+}
+
+func IterOn[T any](values ...T) iter.Seq[T] {
+	return slices.Values(values)
+}
+
+func SeqContains[T comparable](seq iter.Seq[T], value T) bool {
+	for v := range seq {
+		if v == value {
+			return true
+		}
+	}
+
+	return false
 }
