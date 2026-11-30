@@ -1059,6 +1059,10 @@ func typeChoices(translate gui.Translator, chosen string) []gui.ComboGroup {
 
 		for j := range family.Tasks {
 			spec := &family.Tasks[j]
+			if _, ok := model.ValidTasks[spec.Type]; !ok {
+				continue
+			}
+
 			group.Choices = append(group.Choices, gui.ComboChoice{
 				Value: spec.Type, Label: typeLabel(translate, spec.Type), Code: spec.Type,
 				Text: translate(taskTypesPrefix + spec.Slug + ".text"), Selected: spec.Type == chosen,
