@@ -155,7 +155,7 @@ func (s *Shell) makePage(r *http.Request, screen Screen) gui.Page {
 		DocURL:     constants.DocLatest(),
 		AccountURL: WebuiURL("/account"),
 		AboutURL:   WebuiURL("/about"),
-		About:      About(translate),
+		About:      About(lang, translate),
 		LogoutURL:  WebuiURL("/logout"),
 		HomeURL:    WebuiURL("/home"),
 		Languages:  languages(r, lang),

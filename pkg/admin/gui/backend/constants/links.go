@@ -11,6 +11,7 @@ import (
 var (
 	AppName     = "Waarp Gateway"
 	DocLinkHome = "https://doc.waarp.org/waarp-gateway/"
+	DLLink      = "https://dl.waarp.org/dist/waarp-gateway/"
 )
 
 const (

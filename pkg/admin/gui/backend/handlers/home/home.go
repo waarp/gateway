@@ -13,6 +13,7 @@ import (
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/locale"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 )
@@ -76,17 +77,24 @@ func About(logger *log.Logger) http.Handler {
 	shell := common.NewShell()
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lang := locale.GetLanguage(r)
 		translate := shell.Translator(r)
 
-		shell.Render(w, logger, r, common.Screen{
-			Title: translate("about.title", "product", constants.AppName),
-			Crumbs: []gui.Crumb{
-				{Label: translate("home.title"), URL: common.WebuiURL("/home")},
-				{Label: translate("about.title", "product", constants.AppName)},
+		shell.Render(w, logger, r,
+			common.Screen{
+				Title: translate("about.title", "product", constants.AppName),
+				Crumbs: []gui.Crumb{
+					{Label: translate("home.title"), URL: common.WebuiURL("/home")},
+					{Label: translate("about.title", "product", constants.AppName)},
+				},
+				// Back to the home page by default; to the page of origin when
+				// the request carries one (the dashboard).
+				Return: &gui.Link{Label: translate("action.back"), URL: common.WebuiURL("/home")},
 			},
-			// Back to the home page by default; to the page of origin when
-			// the request carries one (the dashboard).
-			Return: &gui.Link{Label: translate("action.back"), URL: common.WebuiURL("/home")},
-		}, aboutPage(constants.AppName, common.WebuiURL("/home"), common.About(translate)))
+			aboutPage(constants.AppName,
+				common.WebuiURL("/home"),
+				common.About(lang, translate),
+			),
+		)
 	})
 }
