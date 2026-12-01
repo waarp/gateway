@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+
+* :release:`0.18.0 <2026-12-01>`
 * :feature:`882` L'interface Web vérifie l'origine de chaque requête qui
   modifie l'état : une requête venue d'un autre site est refusée et consignée
   au journal. La déconnexion se fait par le menu du compte. Son adresse,
