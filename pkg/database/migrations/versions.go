@@ -87,6 +87,7 @@ var VersionsMap = map[string]int{
 	"0.17.0":  67,
 	"0.17.1":  67,
 	"0.17.2":  67,
+	"0.18.0":  68,
 
 	VersionNone: -1,
 	version.Num: len(Migrations) - 1,
