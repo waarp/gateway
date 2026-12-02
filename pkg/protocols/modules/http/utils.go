@@ -54,8 +54,9 @@ func parseRemoteError(headers http.Header, body io.ReadCloser,
 	if m := headers.Get(httpconst.ErrorMessage); m != "" {
 		msg = m
 	} else {
-		if bodMsg, err := io.ReadAll(body); msg == "" && err == nil {
-			msg = string(bodMsg)
+		builder := &strings.Builder{}
+		if n, err := io.CopyN(builder, body, httpErrMsgMaxSize); err == nil && n > 0 {
+			msg = builder.String()
 		}
 	}
 
