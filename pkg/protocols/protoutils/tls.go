@@ -155,9 +155,21 @@ func GetClientTLSConf(logger *log.Logger, partner *model.RemoteAgent,
 
 func LogTLSConn(logger *log.Logger) func(tls.ConnectionState) error {
 	return func(conn tls.ConnectionState) error {
-		logger.Debugf("%s connection established using cipher suite %q (%d, 0x%04X)",
+		logger.Debugf("%s connection established using cipher suite %q (%d, 0x%04X)%s",
 			tls.VersionName(conn.Version),
-			tls.CipherSuiteName(conn.CipherSuite), conn.CipherSuite, conn.CipherSuite)
+			tls.CipherSuiteName(conn.CipherSuite), conn.CipherSuite, conn.CipherSuite,
+			func() string {
+				if conn.CurveID == 0 {
+					return ""
+				}
+				curveDesc := "key-exchange"
+				if conn.Version < tls.VersionTLS13 {
+					curveDesc = "curve"
+				}
+
+				return fmt.Sprintf(" and %s %s (%d, 0x%04X)",
+					curveDesc, conn.CurveID.String(), conn.CurveID, conn.CurveID)
+			}())
 
 		if len(conn.PeerCertificates) > 0 {
 			logger.Debugf("Remote certificate: %s", displayCertInfo(conn.PeerCertificates[0]))
