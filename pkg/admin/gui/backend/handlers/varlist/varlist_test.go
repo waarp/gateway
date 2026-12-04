@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
@@ -103,13 +104,24 @@ func TestReservedKeysAreOffered(t *testing.T) {
 func TestInfoKeyLabel(t *testing.T) {
 	t.Parallel()
 
-	for name, want := range map[string]string{
-		"__followID__":               "vars.info.follow_id",
-		"__clientTransFreetextRaw__": "vars.info.client_trans_freetext_raw",
-		"__ackReceivedOn__":          "vars.info.ack_received_on",
-		"__syncTransferID__":         "vars.info.sync_transfer_id",
-		"__bankID__":                 "vars.info.bank_id",
-	} {
-		assert.Equal(t, want, InfoKeyLabel(name))
+	for _, lang := range []string{"fr", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+
+			catalog := common.NewShell().Catalog()
+			translator := catalog.Translator(lang)
+
+			for _, key := range model.ReservedInfoKeys.Iter() {
+				t.Run(key.Name, func(t *testing.T) {
+					t.Parallel()
+
+					label := InfoKeyLabel(key.Name)
+					require.NotEmpty(t, label)
+
+					translation := translator(label)
+					assert.NotEmpty(t, translation)
+				})
+			}
+		})
 	}
 }

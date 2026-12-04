@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+* :bug:`909` Ajout de labels manquants pour les informations de transfert dans
+  la vue détaillée de l'historique de l'interface Web.
 
 * :release:`0.18.0 <2026-12-01>`
 * :feature:`882` L'interface Web vérifie l'origine de chaque requête qui
