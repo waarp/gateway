@@ -3791,6 +3791,7 @@ transfers:
     __followID__: Identifiant de suivi
     __syncTransferID__: Transfert synchrone parent
     __syncTransferRank__: Rang dans le transfert synchrone
+    __userContent__: Contenu utilisateur (R66)
     __ackExpected__: Acquittement attendu
     __ackSent__: Acquittement envoyé
     __ackSentTo__: Acquittement envoyé à
@@ -3807,11 +3808,23 @@ transfers:
     __bankID__: Identifiant banque
     __clientConnFreetext__: Message libre de connexion du client
     __clientTransFreetext__: Message libre de transfert du client
+    __clientTransFreetextRaw__: Message libre brut de transfert du client
     __serverConnFreetext__: Message libre de connexion du serveur
     __serverTransFreetext__: Message libre de transfert du serveur
     __articlesLengths__: Longueurs des articles
     __articlesFormat__: Format des articles
     __articlesSeparator__: Séparateur des articles
+    __fileBTime__: Date de création du fichier d'origine
+    __fileMTime__: Date de dernière modification du fichier d'origine
+    __fileATime__: Date de dernier accès au fichier d'origine
+    __fileTimeZone__: Fuseau horaire du fichier d'origine
+    __fileCallerID__: Identifiant du demandeur annoncé pour le fichier
+    __fileServerID__: Identifiant du serveur annoncé pour le fichier
+    __priority__: Priorité du transfert
+    __keyLength__: Longueur de la clé d'un fichier indexé
+    __keyOffset__: Position de la clé d'un fichier indexé
+    __reservedSpace__: Espace à réserver pour le fichier
+    __reservedSpaceUnit__: Unité de l'espace à réserver
 
 # Écran « Import et export de la configuration » (Administration) : deux cartes, l'export et l'import.
 config:

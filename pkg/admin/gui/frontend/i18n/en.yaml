@@ -3788,6 +3788,7 @@ transfers:
     __followID__: Follow ID
     __syncTransferID__: Parent synchronous transfer
     __syncTransferRank__: Rank in the synchronous transfer
+    __userContent__: User content (R66)
     __ackExpected__: Acknowledgement expected
     __ackSent__: Acknowledgement sent
     __ackSentTo__: Acknowledgement sent to
@@ -3804,11 +3805,23 @@ transfers:
     __bankID__: Bank ID
     __clientConnFreetext__: Connection free text of the client
     __clientTransFreetext__: Transfer free text of the client
+    __clientTransFreetextRaw__: Raw transfer free text of the client (legacy profile)
     __serverConnFreetext__: Connection free text of the server
     __serverTransFreetext__: Transfer free text of the server
     __articlesLengths__: Record lengths
     __articlesFormat__: Record format
     __articlesSeparator__: Record separator
+    __fileBTime__: Creation date of the original file
+    __fileMTime__: Last modification date of the original file
+    __fileATime__: Last access date of the original file
+    __fileTimeZone__: Time zone of the file dates received without one
+    __fileCallerID__: Caller ID announced for the file
+    __fileServerID__: Server ID announced for the file
+    __priority__: Priority of the transfer
+    __keyLength__: Length of the key of an indexed file
+    __keyOffset__: Position of the key of an indexed file
+    __reservedSpace__: Space to reserve for the file
+    __reservedSpaceUnit__: Unit of the space to reserve
 
 # "Configuration import and export" screen (Administration): two cards, the export and the import.
 config:
