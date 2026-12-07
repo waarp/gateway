@@ -70,6 +70,12 @@ func TestNewClientPipeline(t *testing.T) {
 					Convey("Then the pipeline count should have been incremented", func(c C) {
 						So(List.countClient, ShouldEqual, 1)
 					})
+
+					Convey("Then the transfer's status should have been updated", func() {
+						var check model.Transfer
+						So(ctx.db.Get(&check, "id=?", trans.ID).Run(), ShouldBeNil)
+						So(check.Status, ShouldEqual, types.StatusRunning)
+					})
 				})
 			})
 
