@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`907` Correction d'un bug faisant que, sous certaines conditions, le
+  statut de certains transferts n'était pas immédiatement mis à jour à leur
+  démarrage.
 * :bug:`909` Ajout de labels manquants pour les informations de transfert dans
   la vue détaillée de l'historique de l'interface Web.
 

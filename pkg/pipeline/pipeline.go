@@ -68,6 +68,7 @@ func newPipeline(db *database.DB, logger *log.Logger, transCtx *model.TransferCo
 	}
 
 	pipeline.interruption.Store(&interruption{})
+	updateTrans := pipeline.UpdateTrans
 
 	if err := pipeline.setFilePaths(); err != nil {
 		return nil, NewErrorWith(err, types.TeInternal, "failed to build the file paths")
@@ -83,6 +84,7 @@ func newPipeline(db *database.DB, logger *log.Logger, transCtx *model.TransferCo
 
 	if transCtx.Transfer.Status != types.StatusRunning {
 		transCtx.Transfer.Status = types.StatusRunning
+		updateTrans = pipeline.forceUpdateTrans
 	}
 
 	if transCtx.Transfer.Step < types.StepSetup {
@@ -107,7 +109,7 @@ func newPipeline(db *database.DB, logger *log.Logger, transCtx *model.TransferCo
 
 			return nil, NewErrorWith(err, types.TeInternal, "failed to insert the new transfer entry")
 		}
-	} else if err := pipeline.UpdateTrans(); err != nil {
+	} else if err := updateTrans(); err != nil {
 		logger.Errorf("Failed to update the transfer details: %v", err)
 
 		return nil, NewErrorWith(err, types.TeInternal, "Failed to update the transfer details")
