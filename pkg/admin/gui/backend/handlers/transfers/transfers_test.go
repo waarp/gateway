@@ -284,7 +284,7 @@ func TestList(t *testing.T) {
 		// number, the state (strong), the file, the rule, the partner, the start, the end, the progress, the size;
 		// what does not fit goes to the tooltips; a failed transfer says "Failed" alone. The partner never folds:
 		// the size does, so the progress carries it in its tooltip.
-		indexes(t, body, `<td class="tf-dir" title="Envoi depuis le client vers le serveur">`,
+		indexes(t, body, `<td class="tf-dir" title="Upload depuis un client local vers un serveur distant">`,
 			`<td class="w-num tf-num">`+strconv.FormatInt(s.failed.ID, 10)+`</td>`,
 			`title="Accès refusé : failed to make transfer request: FICHIER DEJA RECU"`,
 			`<span class="w-status w-status--ko w-status--strong">En erreur</span>`,
@@ -305,8 +305,8 @@ func TestList(t *testing.T) {
 			`title="Attendu jusqu&#39;au 21/10/2026 à 23:00:00">21/10/2026 23:00:00</span>`)
 		indexes(t, body, "Planifié</span>", "<bdi>rapport-mensuel.pdf</bdi></a>",
 			`title="21/10/2026 à 18:00:00">21/10/2026 18:00:00</span>`, "Taille inconnue", "</tr>")
-		assert.Contains(t, body, `title="Réception sur le serveur depuis le client"`, "the direction and the role in the tooltip")
-		assert.Contains(t, body, `<use href="#cloud-download"/>`, "a cloud when the gateway is the server")
+		assert.Contains(t, body, `title="Upload depuis un client distant vers un serveur local"`, "the direction and the role in the tooltip")
+		assert.Contains(t, body, `<use href="#cloud-upload"/>`, "a cloud when the gateway is the server")
 		assert.NotContains(t, body, ">0 octet<", "no size before the transfer starts")
 
 		// The partner and the account chosen in lists, as the rule and the direction: the partners and the servers

@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`911` Correction des icônes de direction dans l'historique de transferts
+  de l'interface web. Les icônes pour l'*upload* et le *download* côté serveur
+  étaient inversés.
 * :bug:`907` Correction d'un bug faisant que, sous certaines conditions, le
   statut de certains transferts n'était pas immédiatement mis à jour à leur
   démarrage.

@@ -3519,10 +3519,10 @@ transfers:
   error_tip: "{cause} : {message}"
   # Le sens et le rôle de la passerelle, dans les mots de l'écran historique.
   dir_tip:
-    client_send: Envoi depuis le client vers le serveur
-    client_receive: Réception sur le client depuis le serveur
-    server_send: Envoi depuis le serveur vers le client
-    server_receive: Réception sur le serveur depuis le client
+    client_send: Upload depuis un client local vers un serveur distant
+    client_receive: Download depuis un serveur distant vers un client local
+    server_send: Download depuis un serveur local vers un client distant
+    server_receive: Upload depuis un client distant vers un serveur local
   partner_tip: "{partner} · compte {account}"
   due_title: "Attendu jusqu'au {date}"
   next_title: "Prochaine tentative le {date}"

@@ -3516,10 +3516,10 @@ transfers:
   error_tip: "{cause}: {message}"
   # The direction and the role of the gateway, in the words of the historic screen.
   dir_tip:
-    client_send: Sending from client to server
-    client_receive: Reception on the client from the server
-    server_send: Sending from server to client
-    server_receive: Reception on the server from the client
+    client_send: Upload from local server to remote client
+    client_receive: Download from remote server to local client
+    server_send: Download from local server to remote client
+    server_receive: Upload from remote client to local server
   partner_tip: "{partner} · account {account}"
   due_title: "Expected until {date}"
   next_title: "Next attempt on {date}"

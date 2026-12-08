@@ -880,13 +880,16 @@ func rowOf(translate gui.Translator, trans *model.NormalizedTransferView, write 
 ) row {
 	// The direction and the role as one icon, in the words of the historic
 	// screen in the tooltip ("Sending from the server to the client").
-	dir, icon, role := "receive", "download", "client"
-	if trans.IsSend {
-		dir, icon = "send", "upload"
-	}
-
-	if trans.IsServer {
-		role, icon = "server", "cloud-"+icon
+	var dir, icon, role string
+	switch {
+	case trans.IsServer && trans.IsSend:
+		dir, icon, role = "send", "cloud-download", "server"
+	case trans.IsServer && !trans.IsSend:
+		dir, icon, role = "receive", "cloud-upload", "server"
+	case !trans.IsServer && trans.IsSend:
+		dir, icon, role = "send", "upload", "client"
+	case !trans.IsServer && !trans.IsSend:
+		dir, icon, role = "receive", "download", "client"
 	}
 
 	// The protocol in the tooltip of the partner, with the account,
