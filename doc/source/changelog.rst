@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+* :bug:`912` La colonne taille de fichier de l'historique de transferts web a
+  été légèrement élargie pour faire rentrer le texte correctement dedans.
 * :bug:`911` Correction des icônes de direction dans l'historique de transferts
   de l'interface web. Les icônes pour l'*upload* et le *download* côté serveur
   étaient inversés.

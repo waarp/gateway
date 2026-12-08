@@ -46,7 +46,7 @@
 .tf-col-date { width: 9.5rem; }
 .tf-col-ack { width: 6.75rem; }   /* "ACK": an icon and one word, the detail in the tooltip */
 .tf-col-progress { width: 7.75rem; }   /* the header "Progression" whole */
-.tf-col-size { width: 5.5rem; }
+.tf-col-size { width: 6rem; }
 .tf-col-actions { width: 52px; }
 .tf-col-select { width: 2.75rem; }   /* the checkbox of the row selection (kit 0.21.0) */
 .tf-table td.tf-dir { padding-left: var(--sp-2); padding-right: var(--sp-2); color: var(--ts); }
