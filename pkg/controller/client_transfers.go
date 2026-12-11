@@ -150,7 +150,7 @@ func (c *Controller) retrieveClientTransfers() (model.Transfers, error) {
 				trans.RemainingTries--
 			}
 
-			if err := ses.Update(trans).Cols("status", "remaining_retries",
+			if err := ses.Update(trans).Cols("status", "remaining_tries",
 				"next_retry").Run(); err != nil {
 				c.logger.Errorf("Failed to update status of transfer %d: %v", trans.ID, err)
 				trans.Status = types.StatusError

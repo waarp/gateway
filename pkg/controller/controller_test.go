@@ -67,7 +67,7 @@ func TestControllerListen(t *testing.T) {
 				ctx:    context.Background(),
 			}
 
-			SkipConvey("Given a planned transfer", func(c C) {
+			Convey("Given a planned transfer", func(c C) {
 				path1 := path.Join(rootPath, "out", "file_1")
 				So(fs.MkdirAll(path.Dir(path1)), ShouldBeNil)
 				So(fs.WriteFullFile(path1, []byte("hello world")), ShouldBeNil)
@@ -137,6 +137,7 @@ func TestControllerListen(t *testing.T) {
 					ClientID:        client.NullableID(),
 					RemoteAccountID: account.NullableID(),
 					SrcFilename:     "file_1",
+					RemainingTries:  1,
 				}
 				So(db.Insert(trans1).Run(), ShouldBeNil)
 
@@ -160,6 +161,15 @@ func TestControllerListen(t *testing.T) {
 
 					Convey("Then it should return a limited amount of transfers", func() {
 						So(plannedTrans, ShouldHaveLength, 1)
+					})
+
+					Convey("And the transfer should have been updated", func() {
+						var check model.Transfer
+						So(db.Get(&check, "id=?", trans1.ID).Run(), ShouldBeNil)
+
+						So(check.Status, ShouldEqual, types.StatusRunning)
+						So(check.RemainingTries, ShouldEqual, 0)
+						So(check.NextRetry, ShouldBeZeroValue)
 					})
 				})
 			})
