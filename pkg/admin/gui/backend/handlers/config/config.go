@@ -366,7 +366,7 @@ func (h *Handlers) readImport(translate gui.Translator, r *http.Request) (*file.
 
 	// A file the check could not read is not said clean: the import says why
 	// it cannot read it either, the check says so otherwise.
-	data, err := backup.ParseData(namedReader{bytes.NewReader(content), name})
+	data, warnings, err := backup.ParseData(namedReader{bytes.NewReader(content), name})
 	if err == nil {
 		err = markErr
 	}
@@ -377,6 +377,8 @@ func (h *Handlers) readImport(translate gui.Translator, r *http.Request) (*file.
 
 		return nil, posted, false
 	}
+
+	warnings.Log(h.logger)
 
 	return data, posted, true
 }

@@ -2949,7 +2949,7 @@ linters:
       # Default: []
       ignore-sig-regexps:
         - \(\*code.waarp.fr/apps/gateway/gateway/pkg/database\.FkChecker\[.*\]\)\.Check(f)?\(.*
-        - \.(New|To|From)\w*Error\w*\(
+        - \.(New|To|From|Wrap)\w*Error\w*\(
       # An array of strings that specify globs of packages to ignore.
       # Default: []
       ignore-package-globs:

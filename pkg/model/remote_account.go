@@ -23,6 +23,8 @@ func (*RemoteAccount) IsServer() bool      { return false }
 
 func (*RemoteAccount) Preloads() []string { return []string{"RemoteAgent"} }
 
+func (r *RemoteAccount) GetName() string { return r.Login }
+
 // BeforeWrite checks if the new `RemoteAccount` entry is valid and can be
 // inserted in the database.
 //

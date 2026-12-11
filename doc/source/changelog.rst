@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+* :bug:`918` Un avertissement est désormais logué lorsqu'un import comprend un
+  serveur, partenaire ou compte configuré avec un mot de passe vide.
 * :bug:`915` Les requêtes REST de mise à jour de services (client, serveur et
   filewatcher) n'arrêtent plus le service concerné si la requête est invalide.
   Le service n'est redémarré que si la requête a été validée entièrement et que
