@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :bug:`915` Les requêtes REST de mise à jour de services (client, serveur et
+  filewatcher) n'arrêtent plus le service concerné si la requête est invalide.
+  Le service n'est redémarré que si la requête a été validée entièrement et que
+  l'agent en question a été mis à jour en base avec succès.
 * :bug:`912` La colonne taille de fichier de l'historique de transferts web a
   été légèrement élargie pour faire rentrer le texte correctement dedans.
 * :bug:`911` Correction des icônes de direction dans l'historique de transferts

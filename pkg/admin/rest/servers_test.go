@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
 	"github.com/gorilla/mux"
 	. "github.com/smartystreets/goconvey/convey"
 
 	. "code.waarp.fr/apps/gateway/gateway/pkg/admin/rest/api"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
+	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/gatewayd/services"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
@@ -520,6 +520,41 @@ func TestUpdateServer(t *testing.T) {
 						So(db.Select(&agents).Run(), ShouldBeNil)
 						So(agents, ShouldHaveLength, 1)
 						So(agents[0], ShouldResemble, old)
+					})
+				})
+
+				Convey("Given invalid parameters", func() {
+					body = strings.NewReader(`{
+						"name": "update",
+						"rootDir": "/upt/root",
+						"receiveDir": "/upt/in",
+						"sendDir": "",
+						"address": 12345
+					}`)
+
+					r, err := http.NewRequest(http.MethodPatch, testServersURI+old.Name, body)
+					So(err, ShouldBeNil)
+
+					r = mux.SetURLVars(r, map[string]string{"server": old.Name})
+					handler.ServeHTTP(w, r)
+
+					Convey("Then it should reply 'BadRequest'", func() {
+						So(w.Code, ShouldEqual, http.StatusBadRequest)
+					})
+
+					Convey("Then the old agent should be unchanged", func() {
+						var agents model.LocalAgents
+
+						So(db.Select(&agents).Run(), ShouldBeNil)
+						So(agents, ShouldHaveLength, 1)
+						So(agents[0], ShouldResemble, old)
+					})
+
+					Convey("Then the service should be untouched", func() {
+						newService, ok := services.Servers.Get(old)
+						So(ok, ShouldBeTrue)
+						So(stateCode(newService), ShouldEqual, utils.StateRunning)
+						So(protoService.stopped, ShouldBeFalse)
 					})
 				})
 			})

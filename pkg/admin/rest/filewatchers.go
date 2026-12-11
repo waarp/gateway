@@ -215,11 +215,6 @@ func updateFilewatcher(logger *log.Logger, db *database.DB) http.HandlerFunc {
 			return
 		}
 
-		stopped, stopErr := filewatcher.Filewatchers.Stop(r.Context(), oldFW)
-		if handleError(w, logger, stopErr) {
-			return
-		}
-
 		var partner model.RemoteAgent
 		if err := db.Get(&partner, "id=?", oldFW.RemoteAccount.RemoteAgentID).Run(); handleError(w, logger, err) {
 			return
@@ -248,6 +243,11 @@ func updateFilewatcher(logger *log.Logger, db *database.DB) http.HandlerFunc {
 		dbFW.ID = oldFW.ID
 
 		if err := db.Update(dbFW).Run(); handleError(w, logger, err) {
+			return
+		}
+
+		stopped, stopErr := filewatcher.Filewatchers.Stop(r.Context(), oldFW)
+		if handleError(w, logger, stopErr) {
 			return
 		}
 

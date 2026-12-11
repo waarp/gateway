@@ -190,11 +190,6 @@ func doUpdateClient(logger *log.Logger, db *database.DB, w http.ResponseWriter,
 		return
 	}
 
-	stopped, stopErr := services.Clients.Stop(r.Context(), oldClient)
-	if handleError(w, logger, stopErr) {
-		return
-	}
-
 	restClient := mkJSONClient(oldClient)
 	if err := readJSON(r, restClient); handleError(w, logger, err) {
 		return
@@ -208,6 +203,11 @@ func doUpdateClient(logger *log.Logger, db *database.DB, w http.ResponseWriter,
 	dbClient.ID = oldClient.ID
 
 	if err := db.Update(dbClient).Run(); handleError(w, logger, err) {
+		return
+	}
+
+	stopped, stopErr := services.Clients.Stop(r.Context(), oldClient)
+	if handleError(w, logger, stopErr) {
 		return
 	}
 

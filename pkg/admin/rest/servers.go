@@ -128,11 +128,6 @@ func doUpdateServer(logger *log.Logger, db *database.DB, w http.ResponseWriter,
 		return
 	}
 
-	stopped, stopErr := services.Servers.Stop(r.Context(), oldServer)
-	if handleError(w, logger, stopErr) {
-		return
-	}
-
 	restServer := mkJSONServer(oldServer)
 	if err := readJSON(r, restServer); handleError(w, logger, err) {
 		return
@@ -146,6 +141,11 @@ func doUpdateServer(logger *log.Logger, db *database.DB, w http.ResponseWriter,
 	dbServer.ID = oldServer.ID
 
 	if err := db.Update(dbServer).Run(); handleError(w, logger, err) {
+		return
+	}
+
+	stopped, stopErr := services.Servers.Stop(r.Context(), oldServer)
+	if handleError(w, logger, stopErr) {
 		return
 	}
 
