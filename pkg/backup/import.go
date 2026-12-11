@@ -27,10 +27,12 @@ var errDry = database.NewValidationError("dry run")
 //nolint:gochecknoinits //init is needed here
 func init() {
 	tasks.ImportData = func(db database.Access, logger *log.Logger, file *tasks.UpdateconfFile) error {
-		data, err := ParseData(file)
+		data, warns, err := ParseData(file)
 		if err != nil {
 			return err
 		}
+
+		warns.Log(logger)
 
 		return Import(db, logger, data, []string{"all"}, false, false, false)
 	}
@@ -49,25 +51,28 @@ func init() {
 // importing. A value of 1 means 'reset', a value of 2 means
 // 'reset with no confirmation prompt', and any other value means 'no reset'.
 func ImportData(db *database.DB, r importFile, targets []string, dry, reset bool) error {
-	data, err := ParseData(r)
+	data, warns, err := ParseData(r)
 	if err != nil {
 		return err
 	}
 
-	return Import(db, logging.NewLogger("import"), data, targets, dry, reset, false)
+	logger := logging.NewLogger("import")
+	warns.Log(logger)
+
+	return Import(db, logger, data, targets, dry, reset, false)
 }
 
-func ParseData(r importFile) (*file.Data, error) {
+func ParseData(r importFile) (*file.Data, ConfWarnings, error) {
 	var data file.Data
 	if err := deserializeFile(r, &data); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if err := preprocessImport(&data); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return &data, nil
+	return &data, collectWarnings(&data), nil
 }
 
 //nolint:gocognit,gocyclo,cyclop,funlen //function cannot realistically be split

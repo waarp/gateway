@@ -40,3 +40,15 @@ func SeqContains[T comparable](seq iter.Seq[T], value T) bool {
 
 	return false
 }
+
+// ValuesPtr returns an iterator over the pointers to the values in the given slice.
+// This allows iterating over the values without copying them.
+func ValuesPtr[T any](values []T) iter.Seq[*T] {
+	return func(yield func(*T) bool) {
+		for i := range values {
+			if !yield(&values[i]) {
+				return
+			}
+		}
+	}
+}

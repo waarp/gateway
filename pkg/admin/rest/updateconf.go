@@ -44,10 +44,12 @@ func isHeaderSet(r *http.Request, header string) bool {
 func updateconf(logger *log.Logger, db *database.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		file := &importFile{r}
-		data, dataErr := backup.ParseData(file)
+		data, warnings, dataErr := backup.ParseData(file)
 		if handleError(w, logger, dataErr) {
 			return
 		}
+
+		warnings.Log(logger)
 
 		targets := r.Header[UpdateconfTargetsHeader]
 		if len(targets) == 0 {

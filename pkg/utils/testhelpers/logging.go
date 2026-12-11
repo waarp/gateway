@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/smartystreets/goconvey/convey"
-	"github.com/stretchr/testify/require"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
+	"code.waarp.fr/apps/gateway/gateway/pkg/logging/logtest"
 )
 
 func TestLogger(c convey.C, name string) *log.Logger {
@@ -32,17 +32,16 @@ func TestLoggerWithLevel(c convey.C, name string, level log.Level) *log.Logger {
 	return back.NewLogger(name)
 }
 
+// Deprecated: Use logtest.GetTestLogger instead.
 func GetTestLogger(tb testing.TB) *log.Logger {
 	tb.Helper()
 
-	return GetTestLoggerWithLevel(tb, log.LevelDebug)
+	return logtest.GetTestLogger(tb)
 }
 
+// Deprecated: Use logtest.GetTestLogger instead.
 func GetTestLoggerWithLevel(tb testing.TB, level log.Level) *log.Logger {
 	tb.Helper()
 
-	back, err := log.NewBackend(level, log.Stdout, "", "")
-	require.NoError(tb, err)
-
-	return back.NewLogger(tb.Name())
+	return logtest.GetTestLogger(tb, logtest.WithLevel(level.Name()))
 }

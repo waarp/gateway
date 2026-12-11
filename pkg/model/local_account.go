@@ -22,12 +22,14 @@ type LocalAccount struct {
 
 func (*LocalAccount) TableName() string   { return TableLocAccounts }
 func (*LocalAccount) Appellation() string { return NameLocalAccount }
-func (l *LocalAccount) Host() string      { return "" }
+func (*LocalAccount) Host() string        { return "" }
 func (*LocalAccount) IsServer() bool      { return false }
 
 func (*LocalAccount) Preloads() []string {
 	return []string{"LocalAgent"}
 }
+
+func (l *LocalAccount) GetName() string { return l.Login }
 
 // GetCredentials fetch in the database then return the associated Credentials if they exist.
 func (l *LocalAccount) GetCredentials(db database.ReadAccess, authTypes ...string,

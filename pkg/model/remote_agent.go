@@ -27,6 +27,7 @@ type RemoteAgent struct {
 func (*RemoteAgent) TableName() string   { return TableRemAgents }
 func (*RemoteAgent) Appellation() string { return NameRemoteAgent }
 func (*RemoteAgent) IsServer() bool      { return true }
+func (r *RemoteAgent) GetName() string   { return r.Name }
 func (r *RemoteAgent) Host() string      { return r.Address.Host }
 
 func (r *RemoteAgent) validateProtoConfig() error {
