@@ -230,6 +230,36 @@ func TestClientUpdate(t *testing.T) {
 				So(service.stopped, ShouldBeTrue)
 			})
 		})
+
+		Convey("When updating a client with invalid parameters", func() {
+			jsonClient := map[string]any{
+				"name":         "new_client",
+				"protocol":     testProto2,
+				"localAddress": 1234,
+			}
+
+			url := fmt.Sprintf(test.URL+clientPathFormat, dbClient.Name)
+			resp := test.patch(url, jsonClient)
+
+			Convey("Then it should return a code 400", func() {
+				So(readBody(resp.Body), ShouldContainSubstring, "malformed JSON object")
+				So(resp.StatusCode, ShouldEqual, http.StatusBadRequest)
+
+				Convey("Then the database should be unchanged", func() {
+					var dbClients model.Clients
+					So(test.db.Select(&dbClients).Run(), ShouldBeNil)
+					So(dbClients, ShouldHaveLength, 1)
+					So(dbClients[0], ShouldResemble, dbClient)
+				})
+
+				Convey("Then it should have left the service untouched", func() {
+					newService, ok := services.Clients.Get(dbClient)
+					So(ok, ShouldBeTrue)
+					So(stateCode(newService), ShouldEqual, utils.StateRunning)
+					So(service.stopped, ShouldBeFalse)
+				})
+			})
+		})
 	})
 }
 

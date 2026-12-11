@@ -212,40 +212,75 @@ func TestDeleteFilewatcher(t *testing.T) {
 func TestUpdateFilewatcher(t *testing.T) {
 	t.Parallel()
 
-	// Setup
-	db, logger, existing := setupFWTest(t)
+	t.Run("Valid", func(t *testing.T) {
+		t.Parallel()
 
-	const (
-		newFWFlow    = "updated-flow"
-		newFWPattern = "*.csv"
-	)
+		// Setup
+		db, logger, existing := setupFWTest(t)
 
-	// Request
-	body := mkBody(t, map[string]any{
-		"flow":    newFWFlow,
-		"pattern": newFWPattern,
+		const (
+			newFWFlow    = "updated-flow"
+			newFWPattern = "*.csv"
+		)
+
+		// Request
+		body := mkBody(t, map[string]any{
+			"flow":    newFWFlow,
+			"pattern": newFWPattern,
+		})
+		req := makeRequest(http.MethodPatch, body, filewatcherAPIPath, existing.Flow)
+		w := httptest.NewRecorder()
+		updateFilewatcher(logger, db).ServeHTTP(w, req)
+		expectedLoc, _ := replaceURLVar(filewatcherAPIPath, newFWFlow)
+
+		// Check response
+		assert.Equal(t, http.StatusCreated, w.Code, `Then the response code should be "201 CREATED"`)
+		assert.Empty(t, w.Body.String(), `Then the response body should be empty`)
+		assert.Equal(t, expectedLoc, w.Header().Get("Location"),
+			`Then the response location header should have been set correctly`)
+
+		// Check database
+		var dbFW model.FileWatcher
+		require.NoError(t, db.Get(&dbFW, "id=?", existing.ID).Run())
+		assert.Equal(t, newFWFlow, dbFW.Flow)
+		assert.Equal(t, newFWPattern, dbFW.Pattern)
+
+		// Check services
+		service, ok := filewatcher.Filewatchers.Get(&dbFW)
+		require.True(t, ok)
+		assert.Equal(t, newFWFlow, service.Name())
 	})
-	req := makeRequest(http.MethodPatch, body, filewatcherAPIPath, existing.Flow)
-	w := httptest.NewRecorder()
-	updateFilewatcher(logger, db).ServeHTTP(w, req)
-	expectedLoc, _ := replaceURLVar(filewatcherAPIPath, newFWFlow)
 
-	// Check response
-	assert.Equal(t, http.StatusCreated, w.Code, `Then the response code should be "201 CREATED"`)
-	assert.Empty(t, w.Body.String(), `Then the response body should be empty`)
-	assert.Equal(t, expectedLoc, w.Header().Get("Location"),
-		`Then the response location header should have been set correctly`)
+	t.Run("Invalid", func(t *testing.T) {
+		t.Parallel()
 
-	// Check database
-	var dbFW model.FileWatcher
-	require.NoError(t, db.Get(&dbFW, "flow=?", newFWFlow).Run())
-	assert.Equal(t, newFWFlow, dbFW.Flow)
-	assert.Equal(t, newFWPattern, dbFW.Pattern)
+		// Setup
+		db, logger, existing := setupFWTest(t)
 
-	// Check services
-	service, ok := filewatcher.Filewatchers.Get(&dbFW)
-	require.True(t, ok)
-	assert.Equal(t, newFWFlow, service.Name())
+		// Request
+		body := mkBody(t, map[string]any{
+			"flow":    1234,
+			"pattern": true,
+		})
+		req := makeRequest(http.MethodPatch, body, filewatcherAPIPath, existing.Flow)
+		w := httptest.NewRecorder()
+		updateFilewatcher(logger, db).ServeHTTP(w, req)
+
+		// Check response
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "malformed JSON object")
+
+		// Check database is unchanged
+		var dbFW model.FileWatcher
+		require.NoError(t, db.Get(&dbFW, "id=?", existing.ID).Eager().Run())
+		assert.Equal(t, &dbFW, existing)
+
+		// Check service is untouched
+		service, ok := filewatcher.Filewatchers.Get(&dbFW)
+		require.True(t, ok)
+		assert.Equal(t, utils.StateRunning, stateCode(service))
+		assert.Equal(t, existing.Flow, service.Name())
+	})
 }
 
 func TestListFilewatchers(t *testing.T) {
