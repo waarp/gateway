@@ -182,7 +182,7 @@ func (db *DB) Exec(query string, args ...any) error {
 // hooks will be skipped. Thus, this method should be used with caution.
 func (db *DB) Query(query string, args ...any) (*sql.Rows, error) {
 	//nolint:wrapcheck //wrapping adds nothing here
-	return db.engine.ConnPool.QueryContext(context.Background(), query, args...)
+	return db.engine.Raw(query, args...).Rows()
 }
 
 // QueryRow returns a single row from the database, which can then be scanned.

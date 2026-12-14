@@ -744,6 +744,74 @@ func testResetIncrement(db *DB) {
 	})
 }
 
+func testQuery(db *DB) {
+	bean1 := testValid{String: "str1"}
+	bean2 := testValid{String: "str2"}
+
+	runTests := func(db Access) {
+		Convey("With no conditions", func() {
+			rows, err := db.Query("SELECT string FROM test_valid WHERE string=?", "str1")
+			So(err, ShouldBeNil)
+			defer rows.Close()
+
+			Convey("Then all records should have been returned", func() {
+				var str string
+				So(rows.Next(), ShouldBeTrue)
+				So(rows.Scan(&str), ShouldBeNil)
+				So(str, ShouldEqual, "str1")
+				So(rows.Next(), ShouldBeFalse)
+				So(rows.Err(), ShouldBeNil)
+			})
+		})
+	}
+
+	Convey("When calling the 'Query' method", func() {
+		err := db.engine.Create([]*testValid{&bean1, &bean2}).Error
+		So(err, ShouldBeNil)
+
+		Convey("As a Standalone query", func() {
+			runTests(db)
+		})
+
+		Convey("Inside a transaction", func() {
+			ses := newTransaction(db)
+			runTests(ses)
+		})
+	})
+}
+
+func testQueryRow(db *DB) {
+	bean1 := testValid{String: "str1"}
+	bean2 := testValid{String: "str2"}
+
+	runTests := func(db Access) {
+		Convey("With no conditions", func() {
+			row := db.QueryRow("SELECT string FROM test_valid WHERE string=?", "str1")
+
+			Convey("Then all records should have been returned", func() {
+				var str string
+				So(row.Scan(&str), ShouldBeNil)
+				So(str, ShouldEqual, "str1")
+				So(row.Err(), ShouldBeNil)
+			})
+		})
+	}
+
+	Convey("When calling the 'QueryRow' method", func() {
+		err := db.engine.Create([]*testValid{&bean1, &bean2}).Error
+		So(err, ShouldBeNil)
+
+		Convey("As a Standalone query", func() {
+			runTests(db)
+		})
+
+		Convey("Inside a transaction", func() {
+			ses := newTransaction(db)
+			runTests(ses)
+		})
+	})
+}
+
 func testDatabase(db *DB) {
 	So(db.engine.AutoMigrate(&testValid{}, &testValid2{}, &testWriteFail{},
 		&testDeleteFail{}), ShouldBeNil)
@@ -763,6 +831,8 @@ func testDatabase(db *DB) {
 	testDeleteAll(db)
 	testTransaction(db)
 	testResetIncrement(db)
+	testQuery(db)
+	testQueryRow(db)
 }
 
 func TestSqlite(t *testing.T) {

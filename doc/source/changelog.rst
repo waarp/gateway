@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+* :bug:`919` Correction d'une erreur de requête SQL qui empêchait le démarrage
+  de l'application avec une base de données PostgreSQL.
 * :bug:`918` Un avertissement est désormais logué lorsqu'un import comprend un
   serveur, partenaire ou compte configuré avec un mot de passe vide.
 * :bug:`915` Les requêtes REST de mise à jour de services (client, serveur et
