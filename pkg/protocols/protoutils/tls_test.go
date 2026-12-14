@@ -299,3 +299,75 @@ func TestClientPresentsTheCertificateTheServerSupports(t *testing.T) {
 	assert.Equal(t, utc(now.Add(testDay)), clientPresents(t, creds, tls.Ed25519),
 		"none is supported: the first one, and the server decides")
 }
+
+// A server that holds its current certificate and the next one presents the
+// current one until it expires, then the next one, at the first connection
+// that follows: the order of registration decides among the valid ones only.
+func TestServerPresentsTheValidCertificate(t *testing.T) {
+	t.Parallel()
+
+	server := newTestTLSServer(t)
+	now := time.Now()
+	current, next, other := newECDSAKeyPair(t), newECDSAKeyPair(t), newECDSAKeyPair(t)
+	client := func() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS12} }
+
+	server.register(t, "current", current, now.Add(testDay))
+	server.register(t, "next", next, now.Add(testYear))
+	server.register(t, "other", other, now.Add(2*testYear))
+	assert.Equal(t, utc(now.Add(testDay)), server.presented(t, client()), "all valid: the first registered")
+
+	server.expire(t, "current", current, now.Add(-time.Hour))
+	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, client()), "the first one that is valid")
+	assert.Equal(t,
+		[]time.Time{utc(now.Add(testYear)), utc(now.Add(2 * testYear)), utc(now.Add(-time.Hour))},
+		server.certificates(t), "the valid ones in their order, then the expired one")
+}
+
+// A valid certificate takes over an expired one of the same key type, a valid
+// one of another type being registered first.
+func TestServerPresentsTheValidCertificateOfAKeyType(t *testing.T) {
+	t.Parallel()
+
+	server := newTestTLSServer(t)
+	now := time.Now()
+	expired := newECDSAKeyPair(t)
+
+	server.register(t, "rsa", newRSAKeyPair(t), now.Add(testDay))
+	server.register(t, "ecdsa-current", expired, now.Add(testDay))
+	server.register(t, "ecdsa-next", newECDSAKeyPair(t), now.Add(testYear))
+	server.expire(t, "ecdsa-current", expired, now.Add(-time.Hour))
+
+	onlyECDSA := &tls.Config{
+		MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS12,
+		CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+	}
+	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, onlyECDSA))
+}
+
+// A remote account that holds its current certificate and the next one
+// presents the one that is valid, to a server that supports both and to one
+// that supports none.
+func TestClientPresentsTheValidCertificate(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	past := []time.Time{now.Add(-testDay), now.Add(-testDay)}
+	creds := clientCredentials(t, []*testKeyPair{newECDSAKeyPair(t), newECDSAKeyPair(t)},
+		past, []time.Time{now.Add(-time.Hour), now.Add(testYear)})
+
+	assert.Equal(t, utc(now.Add(testYear)), clientPresents(t, creds, tls.ECDSAWithP256AndSHA256))
+	assert.Equal(t, utc(now.Add(testYear)), clientPresents(t, creds, tls.Ed25519))
+}
+
+// A certificate whose validity has not started is not presented before one
+// that is valid.
+func TestClientSkipsACertificateNotValidYet(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	creds := clientCredentials(t, []*testKeyPair{newECDSAKeyPair(t), newECDSAKeyPair(t)},
+		[]time.Time{now.Add(time.Hour), now.Add(-testDay)},
+		[]time.Time{now.Add(2 * testYear), now.Add(testYear)})
+
+	assert.Equal(t, utc(now.Add(testYear)), clientPresents(t, creds, tls.ECDSAWithP256AndSHA256))
+}

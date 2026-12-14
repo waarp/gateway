@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
@@ -67,7 +68,33 @@ func GetServerCertificates(db database.ReadAccess, logger *log.Logger, owner mod
 		tlsCerts = append(tlsCerts, cert)
 	}
 
+	validFirst(tlsCerts, func(cert tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
+
 	return tlsCerts, nil
+}
+
+// validFirst puts the certificates valid at the given time before the others,
+// each group keeping the order of registration. The TLS layer presents the
+// first certificate the peer supports, whatever its dates: with the valid ones
+// first, a certificate registered ahead of the expiry of another takes over at
+// the first connection that follows that expiry.
+func validFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.Time) {
+	isValid := func(cert T) bool {
+		leaf := leafOf(cert)
+
+		return leaf != nil && !now.Before(leaf.NotBefore) && !now.After(leaf.NotAfter)
+	}
+
+	slices.SortStableFunc(certs, func(a, b T) int {
+		switch validA, validB := isValid(a), isValid(b); {
+		case validA == validB:
+			return 0
+		case validA:
+			return -1
+		default:
+			return 1
+		}
+	})
 }
 
 func GetServerTLSConfig(db database.ReadAccess, logger *log.Logger, agentID int64,
@@ -111,6 +138,8 @@ func GetClientTLSConf(logger *log.Logger, partner *model.RemoteAgent,
 
 		accCerts = append(accCerts, &cert)
 	}
+
+	validFirst(accCerts, func(cert *tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
 
 	config := &tls.Config{
 		ServerName:       partner.Address.Host,

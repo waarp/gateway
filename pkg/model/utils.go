@@ -31,7 +31,6 @@ func getCredentials(db database.ReadAccess, owner authentication.Owner,
 		return nil, fmt.Errorf("failed to retrieve the cryptos: %w", err)
 	}
 
-	// TODO: get only validate certificates
 	return auths, nil
 }
 
