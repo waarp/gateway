@@ -58,3 +58,20 @@ func TestInventoryOfTheCertificatesInForce(t *testing.T) {
 	assert.Zero(t, out.count(`"single"`), "nothing to say of a single certificate")
 	assert.Equal(t, 2, out.count("certificates in force"))
 }
+
+// Instances that share a database see the certificates of one another: the
+// inventory of an instance names its own objects only, and goes on.
+func TestInventoryLeavesTheObjectsOfAnotherInstance(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	server := newTestTLSServer(t)
+	pair := newECDSAKeyPair(t)
+	server.registerFrom(t, "first", pair, now.Add(-3*testDay), now.Add(testDay))
+	server.registerFrom(t, "renewed", pair, now.Add(-testDay), now.Add(testYear))
+	require.NoError(t, server.db.Exec("UPDATE local_agents SET owner=? WHERE id=?", "another-instance", server.agent.ID))
+
+	out := &lockedBuffer{}
+	require.NoError(t, protoutils.LogCertificatesInForce(server.db, logtest.GetTestLogger(t, logtest.WithWriter(out))))
+	assert.Zero(t, out.count("certificates in force"))
+}

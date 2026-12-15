@@ -192,8 +192,12 @@ d'après son horloge :
   présenté tant qu'un autre est en vigueur ;
 - quand plusieurs certificats sont en vigueur, le plus récent est présenté :
   celui dont la validité a commencé le plus tard. La comparaison se fait entre
-  certificats de même type de clé (RSA, ECDSA, Ed25519) ; un pair qui
-  n'accepte qu'un type de clé reçoit le certificat de ce type.
+  certificats de même type de clé (RSA, ECDSA, Ed25519).
+
+Ce que le pair accepte passe avant les dates : un pair qui n'accepte qu'un
+type de clé, ou qui demande un nom d'hôte qu'un seul certificat porte, reçoit
+ce certificat, même expiré, si aucun autre ne lui convient. La relève se fait
+donc avec un certificat de même type de clé et de mêmes noms que l'ancien.
 
 Le changement se fait à la connexion suivante, sans redémarrer le service.
 Une connexion déjà établie n'est pas touchée, et un pair qui reprend une
@@ -206,9 +210,9 @@ l'ancien :
 - si sa validité n'a pas commencé, il est enregistré et attend : l'ancien reste
   présenté jusqu'à la date de début du nouveau, qui prend alors sa place, même
   si l'ancien n'a pas encore expiré ;
-- si sa validité a déjà commencé, il est présenté dès son ajout. Un certificat
-  déjà valide que le partenaire ne connaît pas encore s'ajoute donc le jour
-  convenu avec lui.
+- si sa validité a déjà commencé, et plus tard que celle de l'ancien, il est
+  présenté dès son ajout. Un certificat déjà valide que le partenaire ne
+  connaît pas encore s'ajoute donc le jour convenu avec lui.
 
 Un certificat dont la validité n'a pas commencé n'est accepté que si l'objet
 détient déjà un certificat valide ; un certificat expiré est toujours refusé.
@@ -225,6 +229,17 @@ Le journal dit ce qu'il en est :
   continue de présenter un certificat, que ses partenaires refuseront ;
 - un transfert sortant dont le compte n'a aucun certificat en vigueur le
   signale dans son journal.
+
+Un serveur R66 lancé avec :envvar:`WAARP_GATEWAY_ALLOW_LEGACY_CERT` n'émet pas
+cet avertissement.
+
+.. warning::
+
+   Cette règle vaut pour la connexion TLS. La signature et le déchiffrement
+   des messages AS2 utilisent le premier certificat enregistré du serveur ou
+   du compte ; celui d'un serveur est lu au démarrage du service. Pour AS2,
+   la relève se fait en remplaçant le certificat, puis, pour un serveur, en
+   redémarrant le service.
 
 .. note::
 
