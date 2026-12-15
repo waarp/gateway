@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication"
+	"code.waarp.fr/apps/gateway/gateway/pkg/utils"
 )
 
 const (
@@ -49,11 +51,106 @@ func (TLSCertHandler) FromDB(db database.ReadAccess, cert, encryptedPk string,
 }
 
 func (TLSCertHandler) Validate(db database.ReadAccess, value, value2, _, host string, isServer bool) error {
-	if err := checkCert(db, value, value2, host, isServer); err != nil {
+	if err := checkCert(db, value, value2, host, isServer, time.Time{}); err != nil {
 		return fmt.Errorf("failed to validate certificate: %w", err)
 	}
 
 	return nil
+}
+
+// ErrCertNotValidYet is returned when a certificate whose validity has not
+// started is given to an owner that holds no certificate valid at that time.
+var ErrCertNotValidYet = errors.New("the certificate is not valid yet, " +
+	"and its owner holds no other certificate that is valid today")
+
+// ValidateFor validates a certificate for its owner. A certificate whose
+// validity has not started prepares a renewal: it is accepted beside another
+// certificate of the owner that is valid today, its chain being verified at
+// the date its validity starts. Any other certificate is verified today.
+func (TLSCertHandler) ValidateFor(db database.ReadAccess, owner authentication.Owner, credID int64,
+	value, value2 string,
+) error {
+	at, err := verificationTime(db, owner, credID, value, time.Now())
+	if err != nil {
+		return fmt.Errorf("failed to validate certificate: %w", err)
+	}
+
+	if checkErr := checkCert(db, value, value2, owner.Host(), owner.IsServer(), at); checkErr != nil {
+		return fmt.Errorf("failed to validate certificate: %w", checkErr)
+	}
+
+	return nil
+}
+
+// verificationTime is the time at which the chain of a certificate is
+// verified when it is written: the start of its validity when that start is
+// to come and the owner holds another certificate valid now, or the
+// certificate is written again as it stands; the zero time, which stands for
+// now, otherwise. "To come" is read on the certificate
+// itself, never on the error of a verification: an intermediate that has
+// expired fails with the same one.
+func verificationTime(db database.ReadAccess, owner authentication.Owner, credID int64,
+	certPEM string, now time.Time,
+) (time.Time, error) {
+	leaf := leafOf(certPEM)
+	if leaf == nil || !now.Before(leaf.NotBefore) {
+		// Valid, expired or unreadable: verified now, which says why it is refused.
+		return time.Time{}, nil
+	}
+
+	var held database.Slice[*heldCertificate]
+
+	cond, ownerID := owner.GetCredCond()
+	if dbErr := db.Select(&held).Where(cond, ownerID).
+		Where("type=?", TLSCertificate).Run(); dbErr != nil {
+		return time.Time{}, fmt.Errorf("failed to retrieve the certificates of the owner: %w", dbErr)
+	}
+
+	for _, other := range held {
+		// Written again as it stands, it was judged when it was registered.
+		unchanged := other.ID == credID && other.Value == certPEM
+
+		if unchanged || (other.ID != credID && utils.ValidAt(leafOf(other.Value), now)) {
+			return leaf.NotBefore, nil
+		}
+	}
+
+	return time.Time{}, ErrCertNotValidYet
+}
+
+// heldCertificate is what the registration of a certificate reads of the
+// other ones its owner holds: their public value. It is not the model on
+// purpose: the model deciphers the private key of each, which nothing here
+// needs, and a key that does not decipher would fail the registration.
+type heldCertificate struct {
+	ID    int64  `gorm:"column:id"`
+	Value string `gorm:"column:value"`
+}
+
+func (*heldCertificate) TableName() string   { return model.TableCredentials }
+func (*heldCertificate) Appellation() string { return model.NameCredentials }
+
+// leafOf is the certificate a PEM text presents: its first certificate, as
+// the TLS layer reads it, whatever follows the last block. It is nil when
+// the text holds none that parses.
+func leafOf(certPEM string) *x509.Certificate {
+	for rest := []byte(certPEM); ; {
+		var block *pem.Block
+		if block, rest = pem.Decode(rest); block == nil {
+			return nil
+		}
+
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil
+		}
+
+		return cert
+	}
 }
 
 type TLSTrustedCertHandler struct{}
@@ -168,7 +265,9 @@ func ParseRawCertChain(rawCerts [][]byte) ([]*x509.Certificate, error) {
 	return certs, nil
 }
 
-func checkCert(db database.ReadAccess, certPEM, keyPEM, host string, isServer bool) error {
+// checkCert verifies a certificate and its key at the given time, now when
+// that time is zero.
+func checkCert(db database.ReadAccess, certPEM, keyPEM, host string, isServer bool, at time.Time) error {
 	tlsCert, err := tls.X509KeyPair([]byte(certPEM), []byte(keyPEM))
 	if err != nil {
 		return fmt.Errorf("failed to parse the key/certificate pair: %w", err)
@@ -193,7 +292,7 @@ func checkCert(db database.ReadAccess, certPEM, keyPEM, host string, isServer bo
 		roots.AddCert(chain[0])
 	}
 
-	return verifyCertChain(chain, roots, host, usage)
+	return verifyCertChainAt(chain, roots, host, at, usage)
 }
 
 func checkRemoteSelfSignedCert(certPEM, host string, isServer bool) error {
@@ -267,11 +366,20 @@ func makeRootCAs(db database.ReadAccess, owner authentication.Owner,
 func verifyCertChain(certChain []*x509.Certificate, rootCAs *x509.CertPool,
 	host string, usages ...x509.ExtKeyUsage,
 ) error {
+	return verifyCertChainAt(certChain, rootCAs, host, time.Time{}, usages...)
+}
+
+// verifyCertChainAt verifies a chain at the given time, now when that time is
+// zero.
+func verifyCertChainAt(certChain []*x509.Certificate, rootCAs *x509.CertPool,
+	host string, at time.Time, usages ...x509.ExtKeyUsage,
+) error {
 	options := x509.VerifyOptions{
 		DNSName:       host,
 		Roots:         rootCAs,
 		Intermediates: x509.NewCertPool(),
 		KeyUsages:     usages,
+		CurrentTime:   at,
 	}
 
 	for i := 1; i < len(certChain); i++ {

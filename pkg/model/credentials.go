@@ -173,11 +173,24 @@ func (c *Credential) validate(db database.Access) error {
 		}
 	}
 
-	if err := handler.Validate(db, c.Value, c.Value2, "", owner.Host(), owner.IsServer()); err != nil {
+	if err := c.validateValue(db, owner, handler); err != nil {
 		return database.NewValidationErrorf("failed to validate authentication value: %w", err)
 	}
 
 	return c.serialize(db, handler)
+}
+
+// validateValue validates the value for its owner when the handler knows how
+// to, alone otherwise.
+func (c *Credential) validateValue(db database.ReadAccess, owner CredOwnerTable, handler authentication.Handler,
+) error {
+	if forOwner, ok := handler.(authentication.OwnerValidator); ok {
+		//nolint:wrapcheck //the caller wraps the error of either validation
+		return forOwner.ValidateFor(db, owner, c.ID, c.Value, c.Value2)
+	}
+
+	//nolint:wrapcheck //the caller wraps the error of either validation
+	return handler.Validate(db, c.Value, c.Value2, "", owner.Host(), owner.IsServer())
 }
 
 func (c *Credential) AfterInsert(db database.Access) error {

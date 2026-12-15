@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"time"
 )
 
 var (
@@ -136,4 +137,10 @@ func ExtKeyUsagesToStrings(keyUsages []x509.ExtKeyUsage) []string {
 func X509KeyPair(certPEM, keyPEM string) (tls.Certificate, error) {
 	//nolint:wrapcheck //this is just a helper to avoid casting, no need to wrap
 	return tls.X509KeyPair([]byte(certPEM), []byte(keyPEM))
+}
+
+// ValidAt tells whether the given time is within the validity period of the
+// certificate, its two ends included, as the verification of a chain does.
+func ValidAt(cert *x509.Certificate, at time.Time) bool {
+	return cert != nil && !at.Before(cert.NotBefore) && !at.After(cert.NotAfter)
 }

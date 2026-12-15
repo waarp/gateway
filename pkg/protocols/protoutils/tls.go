@@ -79,11 +79,7 @@ func GetServerCertificates(db database.ReadAccess, logger *log.Logger, owner mod
 // first, a certificate registered ahead of the expiry of another takes over at
 // the first connection that follows that expiry.
 func validFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.Time) {
-	isValid := func(cert T) bool {
-		leaf := leafOf(cert)
-
-		return leaf != nil && !now.Before(leaf.NotBefore) && !now.After(leaf.NotAfter)
-	}
+	isValid := func(cert T) bool { return utils.ValidAt(leafOf(cert), now) }
 
 	slices.SortStableFunc(certs, func(a, b T) int {
 		switch validA, validB := isValid(a), isValid(b); {

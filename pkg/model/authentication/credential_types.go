@@ -142,6 +142,17 @@ type Deserializer interface {
 	FromDB(db database.ReadAccess, val, val2 string) (string, string, error)
 }
 
+// OwnerValidator is an interface which can optionally be implemented by
+// authentication handlers when the validity of a value depends on what its
+// owner already holds. It then replaces Handler.Validate when a value is
+// written.
+type OwnerValidator interface {
+	// ValidateFor checks whether the given authentication value is valid for
+	// the given owner. credID is the ID of the value being written (zero for
+	// a new one): what the owner holds is read without it.
+	ValidateFor(db database.ReadAccess, owner Owner, credID int64, value, value2 string) error
+}
+
 type Result struct {
 	Success bool
 	Reason  string
