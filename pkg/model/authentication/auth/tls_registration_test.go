@@ -343,3 +343,74 @@ func TestRegisterACopyOfACertificateNotValidYet(t *testing.T) {
 	}
 	require.ErrorIs(t, server.db.Insert(copied).Run(), auth.ErrCertNotValidYet)
 }
+
+// A certificate that expires stays registered until it is removed. Written
+// again as it stands, it is not judged again: neither its dates nor its chain
+// stand in the way of a new name or of a key enciphered anew. Its key still
+// has to be its own.
+func TestWriteAgainACertificateThatHasExpired(t *testing.T) {
+	t.Parallel()
+
+	server := newRegServer(t)
+	current := server.selfSigned(t, "current", -regDay, 5*regDay)
+	require.NoError(t, server.db.Insert(current).Run())
+
+	expired := server.selfSigned(t, "expired", -30*regDay, -regDay)
+	require.NoError(t, server.db.Exec("UPDATE credentials SET value=? WHERE name=?", expired.Value, "current"))
+
+	current.Name, current.Value, current.Value2 = "renamed", expired.Value, expired.Value2
+	require.NoError(t, server.db.Update(current).Run())
+
+	other := server.selfSigned(t, "other", -regDay, 5*regDay)
+	current.Value2 = other.Value2
+	require.Error(t, server.db.Update(current).Run(), "the key of another certificate")
+
+	// Another expired certificate in its place is a registration: refused.
+	again := server.selfSigned(t, "again", -20*regDay, -regDay)
+	current.Value, current.Value2 = again.Value, again.Value2
+	require.Error(t, server.db.Update(current).Run())
+}
+
+// Written again as it stands is said of one line, of one owner and of one
+// text: on another owner, or with a blank line more, a certificate that has
+// expired is a registration, and refused.
+func TestWriteAnExpiredCertificateElsewhereOrOtherwise(t *testing.T) {
+	t.Parallel()
+
+	server := newRegServer(t)
+	current := server.selfSigned(t, "current", -regDay, 5*regDay)
+	require.NoError(t, server.db.Insert(current).Run())
+
+	expired := server.selfSigned(t, "expired", -30*regDay, -regDay)
+	require.NoError(t, server.db.Exec("UPDATE credentials SET value=? WHERE name=?", expired.Value, "current"))
+
+	current.Value, current.Value2 = expired.Value+"\n", expired.Value2
+	require.Error(t, server.db.Update(current).Run(), "a blank line more")
+
+	agent := &model.LocalAgent{Name: "other", Protocol: regProtocol, Address: types.Addr("localhost", 1235)}
+	require.NoError(t, server.db.Insert(agent).Run())
+
+	current.Value, current.LocalAgentID = expired.Value, agent.NullableID()
+	require.Error(t, server.db.Update(current).Run(), "another owner")
+}
+
+// The chain of a certificate written again as it stands is not judged again
+// either: the authority that signed it may have been removed since.
+func TestWriteAgainACertificateWhoseAuthorityIsGone(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	server := newRegServer(t)
+	root := regCert(t, nil, true, now.Add(-400*regDay), now.Add(4000*regDay))
+	server.trust(t, root)
+
+	signed := server.credential(t, "signed", regCert(t, root, false, now.Add(-regDay), now.Add(300*regDay)))
+	require.NoError(t, server.db.Insert(signed).Run())
+	require.NoError(t, server.db.DeleteAll(&model.Authority{}).Where("name=?", "root").Run())
+
+	signed.Name = "renamed"
+	require.NoError(t, server.db.Update(signed).Run())
+
+	copied := server.credential(t, "copy", regCert(t, root, false, now.Add(-regDay), now.Add(300*regDay)))
+	require.Error(t, server.db.Insert(copied).Run(), "a registration is judged")
+}

@@ -23,34 +23,47 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/utils/testhelpers"
 )
 
-// nextCertificate is a certificate for localhost, signed by itself, whose
-// validity starts in ten days, with its key.
-func nextCertificate(t *testing.T) (certPEM, keyPEM string) {
+const renewalDay = 24 * time.Hour
+
+// selfSignedKey is a key and what makes certificates for localhost with it,
+// signed by themselves and valid between two delays from now.
+func selfSignedKey(t *testing.T) (certPEM func(from, to time.Duration) string, keyPEM string) {
 	t.Helper()
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	const day = 24 * time.Hour
-
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "localhost"},
-		DNSNames:     []string{"localhost"},
-		NotBefore:    time.Now().Add(10 * day),
-		NotAfter:     time.Now().Add(400 * day),
-		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-	}
-
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	require.NoError(t, err)
-
 	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 	require.NoError(t, err)
 
-	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
-		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+	certPEM = func(from, to time.Duration) string {
+		template := &x509.Certificate{
+			SerialNumber: big.NewInt(time.Now().UnixNano()),
+			Subject:      pkix.Name{CommonName: "localhost"},
+			DNSNames:     []string{"localhost"},
+			NotBefore:    time.Now().Add(from),
+			NotAfter:     time.Now().Add(to),
+			KeyUsage:     x509.KeyUsageDigitalSignature,
+			ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		}
+
+		der, certErr := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+		require.NoError(t, certErr)
+
+		return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	}
+
+	return certPEM, string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+}
+
+// nextCertificate is a certificate whose validity starts in ten days, with
+// its key.
+func nextCertificate(t *testing.T) (certPEM, keyPEM string) {
+	t.Helper()
+
+	makeCert, keyPEM := selfSignedKey(t)
+
+	return makeCert(10*renewalDay, 400*renewalDay), keyPEM
 }
 
 func renewalServer(t *testing.T) (*model.LocalAgent, *database.DB) {
@@ -129,4 +142,31 @@ func TestImportACertificateNamedTwice(t *testing.T) {
 	var renewed model.Credential
 	require.NoError(t, db.Get(&renewed, "name=?", "renewed").And(server.GetCredCond()).Run())
 	assert.Equal(t, testhelpers.OtherLocalhostCert, renewed.Value)
+}
+
+// An export holds the certificates of an object as they are, the expired
+// ones included: imported over the object it comes from, such a certificate
+// is written again as it stands and does not fail the import. On an object
+// that does not hold it, it is a registration, and refused.
+func TestImportAgainACertificateThatHasExpired(t *testing.T) {
+	t.Parallel()
+
+	makeCert, keyPEM := selfSignedKey(t)
+	server, db := renewalServer(t)
+	require.NoError(t, db.Insert(&model.Credential{
+		LocalAgentID: server.NullableID(), Name: "current", Type: auth.TLSCertificate,
+		Value: makeCert(-renewalDay, renewalDay), Value2: keyPEM,
+	}).Run())
+
+	expired := makeCert(-3*renewalDay, -2*renewalDay)
+	require.NoError(t, db.Exec("UPDATE credentials SET value=? WHERE name=?", expired, "current"))
+
+	require.NoError(t, credentialsImport(nolog(t), db,
+		[]file.Credential{{Name: "current", Type: auth.TLSCertificate, Value: expired, Value2: keyPEM}}, server))
+	require.NoError(t, importCerts(nolog(t), db,
+		[]file.Certificate{{Name: "current", Certificate: expired, PrivateKey: keyPEM}}, server))
+
+	other, otherDB := renewalServer(t)
+	require.Error(t, credentialsImport(nolog(t), otherDB,
+		[]file.Credential{{Name: "current", Type: auth.TLSCertificate, Value: expired, Value2: keyPEM}}, other))
 }

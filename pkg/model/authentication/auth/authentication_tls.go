@@ -63,14 +63,38 @@ func (TLSCertHandler) Validate(db database.ReadAccess, value, value2, _, host st
 var ErrCertNotValidYet = errors.New("the certificate is not valid yet, " +
 	"and its owner holds no other certificate that is valid today")
 
-// ValidateFor validates a certificate for its owner. A certificate whose
-// validity has not started prepares a renewal: it is accepted beside another
-// certificate of the owner that is valid today, its chain being verified at
-// the date its validity starts. Any other certificate is verified today.
+// ValidateFor validates a certificate for its owner.
+//
+// A certificate whose validity has not started prepares a renewal: it is
+// accepted beside another certificate of the owner that is valid today, its
+// chain being verified at the date its validity starts. Any other
+// certificate is verified today.
+//
+// A certificate written again as it stands was judged when it was
+// registered, and is not judged again: one that has expired, or whose owner
+// no longer holds a valid one, does not stand in the way of a new name or of
+// a key enciphered anew. Its key still has to be its own.
 func (TLSCertHandler) ValidateFor(db database.ReadAccess, owner authentication.Owner, credID int64,
 	value, value2 string,
 ) error {
-	at, err := verificationTime(db, owner, credID, value, time.Now())
+	var held database.Slice[*heldCertificate]
+
+	cond, ownerID := owner.GetCredCond()
+	if dbErr := db.Select(&held).Where(cond, ownerID).Where("type=?", TLSCertificate).Run(); dbErr != nil {
+		return fmt.Errorf("failed to retrieve the certificates of the owner: %w", dbErr)
+	}
+
+	if slices.ContainsFunc(held, func(cert *heldCertificate) bool {
+		return cert.ID == credID && cert.Value == value
+	}) {
+		if _, pairErr := keyPair(value, value2); pairErr != nil {
+			return fmt.Errorf("failed to validate certificate: %w", pairErr)
+		}
+
+		return nil
+	}
+
+	at, err := verificationTime(held, credID, value, time.Now())
 	if err != nil {
 		return fmt.Errorf("failed to validate certificate: %w", err)
 	}
@@ -83,34 +107,20 @@ func (TLSCertHandler) ValidateFor(db database.ReadAccess, owner authentication.O
 }
 
 // verificationTime is the time at which the chain of a certificate is
-// verified when it is written: the start of its validity when that start is
-// to come and the owner holds another certificate valid now, or the
-// certificate is written again as it stands; the zero time, which stands for
-// now, otherwise. "To come" is read on the certificate
-// itself, never on the error of a verification: an intermediate that has
-// expired fails with the same one.
-func verificationTime(db database.ReadAccess, owner authentication.Owner, credID int64,
-	certPEM string, now time.Time,
-) (time.Time, error) {
+// verified when it is registered: the start of its validity when that start
+// is to come and the owner holds another certificate valid now; the zero
+// time, which stands for now, otherwise. "To come" is read on the
+// certificate itself, never on the error of a verification: an intermediate
+// that has expired fails with the same one.
+func verificationTime(held []*heldCertificate, credID int64, certPEM string, now time.Time) (time.Time, error) {
 	leaf := leafOf(certPEM)
 	if leaf == nil || !now.Before(leaf.NotBefore) {
 		// Valid, expired or unreadable: verified now, which says why it is refused.
 		return time.Time{}, nil
 	}
 
-	var held database.Slice[*heldCertificate]
-
-	cond, ownerID := owner.GetCredCond()
-	if dbErr := db.Select(&held).Where(cond, ownerID).
-		Where("type=?", TLSCertificate).Run(); dbErr != nil {
-		return time.Time{}, fmt.Errorf("failed to retrieve the certificates of the owner: %w", dbErr)
-	}
-
 	for _, other := range held {
-		// Written again as it stands, it was judged when it was registered.
-		unchanged := other.ID == credID && other.Value == certPEM
-
-		if unchanged || (other.ID != credID && utils.ValidAt(leafOf(other.Value), now)) {
+		if other.ID != credID && utils.ValidAt(leafOf(other.Value), now) {
 			return leaf.NotBefore, nil
 		}
 	}
@@ -265,12 +275,22 @@ func ParseRawCertChain(rawCerts [][]byte) ([]*x509.Certificate, error) {
 	return certs, nil
 }
 
+// keyPair reads a certificate with the key that has to be its own.
+func keyPair(certPEM, keyPEM string) (tls.Certificate, error) {
+	tlsCert, err := tls.X509KeyPair([]byte(certPEM), []byte(keyPEM))
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("failed to parse the key/certificate pair: %w", err)
+	}
+
+	return tlsCert, nil
+}
+
 // checkCert verifies a certificate and its key at the given time, now when
 // that time is zero.
 func checkCert(db database.ReadAccess, certPEM, keyPEM, host string, isServer bool, at time.Time) error {
-	tlsCert, err := tls.X509KeyPair([]byte(certPEM), []byte(keyPEM))
+	tlsCert, err := keyPair(certPEM, keyPEM)
 	if err != nil {
-		return fmt.Errorf("failed to parse the key/certificate pair: %w", err)
+		return err
 	}
 
 	chain, err := ParseRawCertChain(tlsCert.Certificate)
