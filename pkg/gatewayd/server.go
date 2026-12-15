@@ -29,6 +29,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols"
+	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/protoutils"
 	"code.waarp.fr/apps/gateway/gateway/pkg/snmp"
 	"code.waarp.fr/apps/gateway/gateway/pkg/version"
 )
@@ -151,6 +152,11 @@ func (wg *WG) startServices() error {
 	services.Core.Add(wg.AdminService)
 	services.Core.Add(wg.SnmpService)
 	services.Core.Add(wg.Analytics)
+
+	// Said for the operator; a failure to say it does not hold the start back.
+	if err := protoutils.LogCertificatesInForce(wg.DBService, wg.Logger); err != nil {
+		wg.Logger.Warningf("Could not list the certificates in force: %v", err)
+	}
 
 	if err := wg.startServers(); err != nil {
 		return err

@@ -216,6 +216,16 @@ Tant qu'un certificat attend son heure, le dernier certificat en vigueur de
 l'objet ne peut pas être supprimé : il faut le remplacer, ajouter un
 certificat valide, ou supprimer d'abord celui qui attend.
 
+Le journal dit ce qu'il en est :
+
+- au démarrage, il nomme chaque serveur et chaque compte distant qui détient
+  plusieurs certificats en vigueur, avec celui qui est présenté ;
+- quand aucun certificat d'un serveur n'est en vigueur, un avertissement le
+  signale une fois, et une ligne dit le retour à la normale. Le serveur
+  continue de présenter un certificat, que ses partenaires refuseront ;
+- un transfert sortant dont le compte n'a aucun certificat en vigueur le
+  signale dans son journal.
+
 .. note::
 
    Les dates sont comparées à l'horloge de la machine qui héberge Gateway. Un

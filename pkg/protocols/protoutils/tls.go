@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
@@ -22,15 +23,42 @@ var ErrNoValidCert = errors.New("no valid x509 certificate found")
 
 func MakeServerTLSConfig(db database.ReadAccess, logger *log.Logger, agentID int64,
 ) (*tls.Config, error) {
+	return makeServerTLSConfig(db, logger, agentID, nil)
+}
+
+// inForceWatch says in the log of a server that none of its certificates is
+// in force: once each time it comes to that, not at each connection.
+type inForceWatch struct {
+	none atomic.Bool
+}
+
+func (w *inForceWatch) report(logger *log.Logger, held, inForce int) {
+	if w == nil || held == 0 {
+		return
+	}
+
+	switch none := inForce == 0; {
+	case none && w.none.CompareAndSwap(false, true):
+		logger.Warningf("None of the %d certificates of the server is in force: "+
+			"one that has expired or is not valid yet is presented", held)
+	case !none && w.none.CompareAndSwap(true, false):
+		logger.Info("The server presents a certificate in force again")
+	}
+}
+
+func makeServerTLSConfig(db database.ReadAccess, logger *log.Logger, agentID int64, watch *inForceWatch,
+) (*tls.Config, error) {
 	var agent model.LocalAgent
 	if err := db.Get(&agent, "id=?", agentID).Run(); err != nil {
 		return nil, fmt.Errorf("failed to retrieve server agent from database: %w", err)
 	}
 
-	tlsCerts, err := GetServerCertificates(db, logger, &agent)
+	tlsCerts, inForce, err := serverCertificates(db, logger, &agent)
 	if err != nil {
 		return nil, err
 	}
+
+	watch.report(logger, len(tlsCerts), inForce)
 
 	if len(tlsCerts) == 0 {
 		logger.Errorf("Could not find a valid certificate for %s server", agent.Protocol)
@@ -49,11 +77,20 @@ func MakeServerTLSConfig(db database.ReadAccess, logger *log.Logger, agentID int
 
 func GetServerCertificates(db database.ReadAccess, logger *log.Logger, owner model.CredOwnerTable,
 ) ([]tls.Certificate, error) {
+	tlsCerts, _, err := serverCertificates(db, logger, owner)
+
+	return tlsCerts, err
+}
+
+// serverCertificates is the certificates a server presents, in the order of
+// their presentation, and how many of them are in force.
+func serverCertificates(db database.ReadAccess, logger *log.Logger, owner model.CredOwnerTable,
+) ([]tls.Certificate, int, error) {
 	creds, dbErr := owner.GetCredentials(db, auth.TLSCertificate)
 	if dbErr != nil {
 		logger.Errorf("Failed to retrieve server certificates: %s", dbErr)
 
-		return nil, fmt.Errorf("failed to retrieve server certificates: %w", dbErr)
+		return nil, 0, fmt.Errorf("failed to retrieve server certificates: %w", dbErr)
 	}
 
 	var tlsCerts []tls.Certificate
@@ -69,9 +106,9 @@ func GetServerCertificates(db database.ReadAccess, logger *log.Logger, owner mod
 		tlsCerts = append(tlsCerts, cert)
 	}
 
-	inForceFirst(tlsCerts, func(cert tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
+	inForce := inForceFirst(tlsCerts, func(cert tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
 
-	return tlsCerts, nil
+	return tlsCerts, inForce, nil
 }
 
 // inForceFirst orders the certificates of an object for the TLS layer, which
@@ -88,8 +125,9 @@ func GetServerCertificates(db database.ReadAccess, logger *log.Logger, owner mod
 //
 // The other certificates, expired or not valid yet, follow in the order of
 // their registration: they are what an object that holds none in force
-// presents, as it always has.
-func inForceFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.Time) {
+// presents, as it always has. The number of certificates in force is
+// returned.
+func inForceFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.Time) (inForce int) {
 	type ranked struct {
 		cert    T
 		leaf    *x509.Certificate
@@ -103,6 +141,10 @@ func inForceFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.T
 	for i, cert := range certs {
 		leaf := leafOf(cert)
 		list[i] = ranked{cert: cert, leaf: leaf, inForce: utils.ValidAt(leaf, now), rank: i}
+
+		if list[i].inForce {
+			inForce++
+		}
 
 		if leaf != nil {
 			if _, known := typeRanks[leaf.PublicKeyAlgorithm]; !known {
@@ -131,13 +173,17 @@ func inForceFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.T
 	for i := range list {
 		certs[i] = list[i].cert
 	}
+
+	return inForce
 }
 
 func GetServerTLSConfig(db database.ReadAccess, logger *log.Logger, agentID int64,
 ) *tls.Config {
+	watch := &inForceWatch{}
+
 	return &tls.Config{
 		GetConfigForClient: func(*tls.ClientHelloInfo) (*tls.Config, error) {
-			return MakeServerTLSConfig(db, logger, agentID)
+			return makeServerTLSConfig(db, logger, agentID, watch)
 		},
 	}
 }
@@ -175,7 +221,11 @@ func GetClientTLSConf(logger *log.Logger, partner *model.RemoteAgent,
 		accCerts = append(accCerts, &cert)
 	}
 
-	inForceFirst(accCerts, func(cert *tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
+	inForce := inForceFirst(accCerts, func(cert *tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
+	if len(accCerts) > 0 && inForce == 0 {
+		logger.Warningf("None of the %d certificates of the account used with the partner %q is in force: "+
+			"one that has expired or is not valid yet is presented", len(accCerts), partner.Name)
+	}
 
 	config := &tls.Config{
 		ServerName:       partner.Address.Host,

@@ -140,7 +140,7 @@ func (TLSCertHandler) ValidateRemoval(db database.ReadAccess, owner authenticati
 	)
 
 	for _, cert := range held {
-		switch leaf := leafOf(cert.Value); {
+		switch leaf := CertificateLeaf(cert.Value); {
 		case cert.ID == credID:
 			removed = leaf
 		case utils.ValidAt(leaf, now):
@@ -176,14 +176,14 @@ func heldCertificates(db database.ReadAccess, owner authentication.Owner) ([]*he
 // certificate itself, never on the error of a verification: an intermediate
 // that has expired fails with the same one.
 func verificationTime(held []*heldCertificate, credID int64, certPEM string, now time.Time) (time.Time, error) {
-	leaf := leafOf(certPEM)
+	leaf := CertificateLeaf(certPEM)
 	if leaf == nil || !now.Before(leaf.NotBefore) {
 		// Valid, expired or unreadable: verified now, which says why it is refused.
 		return time.Time{}, nil
 	}
 
 	for _, other := range held {
-		if other.ID != credID && utils.ValidAt(leafOf(other.Value), now) {
+		if other.ID != credID && utils.ValidAt(CertificateLeaf(other.Value), now) {
 			return leaf.NotBefore, nil
 		}
 	}
@@ -211,15 +211,15 @@ func CertificateHasExpired(credType, certPEM string, at time.Time) bool {
 		return false
 	}
 
-	leaf := leafOf(certPEM)
+	leaf := CertificateLeaf(certPEM)
 
 	return leaf != nil && at.After(leaf.NotAfter)
 }
 
-// leafOf is the certificate a PEM text presents: its first certificate, as
+// CertificateLeaf is the certificate a PEM text presents: its first certificate, as
 // the TLS layer reads it, whatever follows the last block. It is nil when
 // the text holds none that parses.
-func leafOf(certPEM string) *x509.Certificate {
+func CertificateLeaf(certPEM string) *x509.Certificate {
 	for rest := []byte(certPEM); ; {
 		var block *pem.Block
 		if block, rest = pem.Decode(rest); block == nil {
