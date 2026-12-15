@@ -114,12 +114,25 @@ func newTestTLSServer(t *testing.T) *testTLSServer {
 // register stores a certificate valid since yesterday.
 func (s *testTLSServer) register(t *testing.T, name string, pair *testKeyPair, to time.Time) {
 	t.Helper()
+	s.registerFrom(t, name, pair, time.Now().Add(-testDay), to)
+}
+
+func (s *testTLSServer) registerFrom(t *testing.T, name string, pair *testKeyPair, from, to time.Time) {
+	t.Helper()
 
 	cred := &model.Credential{
 		LocalAgentID: s.agent.NullableID(), Name: name, Type: auth.TLSCertificate,
-		Value: pair.cert(t, time.Now().Add(-testDay), to), Value2: pair.keyPEM,
+		Value: pair.cert(t, from, to), Value2: pair.keyPEM,
 	}
 	require.NoError(t, s.db.Insert(cred).Run())
+}
+
+// redate gives a stored certificate, for the same key, other dates, as time
+// passing does: the validity of one registered ahead starts.
+func (s *testTLSServer) redate(t *testing.T, name string, pair *testKeyPair, from, to time.Time) {
+	t.Helper()
+
+	require.NoError(t, s.db.Exec("UPDATE credentials SET value=? WHERE name=?", pair.cert(t, from, to), name))
 }
 
 // expire gives a stored certificate, for the same key, dates that have
@@ -189,18 +202,19 @@ func TestServerWithOneCertificatePresentsIt(t *testing.T) {
 	assert.Equal(t, utc(now.Add(-time.Hour)), server.presented(t, &tls.Config{MinVersion: tls.VersionTLS12}))
 }
 
-// Certificates that are all valid, or all expired, keep the order of their
-// registration.
-func TestServerCertificatesKeepTheOrderOfRegistration(t *testing.T) {
+// Of certificates that are all in force, the one registered last comes first
+// when their validity started together; certificates that have all expired
+// keep the order of their registration.
+func TestServerCertificatesAllInForceOrAllExpired(t *testing.T) {
 	t.Parallel()
 
 	server := newTestTLSServer(t)
 	now := time.Now()
 	first, second := newECDSAKeyPair(t), newECDSAKeyPair(t)
 
-	server.register(t, "first", first, now.Add(testDay))
-	server.register(t, "second", second, now.Add(testYear))
-	assert.Equal(t, []time.Time{utc(now.Add(testDay)), utc(now.Add(testYear))}, server.certificates(t))
+	server.registerFrom(t, "first", first, now.Add(-testDay), now.Add(testDay))
+	server.registerFrom(t, "second", second, now.Add(-testDay), now.Add(testYear))
+	assert.Equal(t, []time.Time{utc(now.Add(testYear)), utc(now.Add(testDay))}, server.certificates(t))
 
 	server.expire(t, "first", first, now.Add(-time.Hour))
 	server.expire(t, "second", second, now.Add(-2*time.Hour))
@@ -232,18 +246,20 @@ func TestServerPresentsTheKeyTypeThePeerSupports(t *testing.T) {
 	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, onlyECDSA))
 }
 
-// The next certificate registered first stays the one presented when the
-// second expires.
-func TestServerKeepsItsFirstCertificateWhenALaterOneExpires(t *testing.T) {
+// The certificate left in force is presented when the most recent one
+// expires, whatever the order of their registration.
+func TestServerPresentsTheCertificateLeftInForce(t *testing.T) {
 	t.Parallel()
 
 	server := newTestTLSServer(t)
 	now := time.Now()
-	next, current := newECDSAKeyPair(t), newECDSAKeyPair(t)
+	long, short := newECDSAKeyPair(t), newECDSAKeyPair(t)
 
-	server.register(t, "next", next, now.Add(testYear))
-	server.register(t, "current", current, now.Add(testDay))
-	server.expire(t, "current", current, now.Add(-time.Hour))
+	server.registerFrom(t, "long", long, now.Add(-30*testDay), now.Add(testYear))
+	server.registerFrom(t, "short", short, now.Add(-testDay), now.Add(testDay))
+	assert.Equal(t, utc(now.Add(testDay)), server.presented(t, &tls.Config{MinVersion: tls.VersionTLS12}))
+
+	server.expire(t, "short", short, now.Add(-time.Hour))
 
 	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, &tls.Config{MinVersion: tls.VersionTLS12}))
 }
@@ -300,27 +316,65 @@ func TestClientPresentsTheCertificateTheServerSupports(t *testing.T) {
 		"none is supported: the first one, and the server decides")
 }
 
-// A server that holds its current certificate and the next one presents the
-// current one until it expires, then the next one, at the first connection
-// that follows: the order of registration decides among the valid ones only.
-func TestServerPresentsTheValidCertificate(t *testing.T) {
+// A server presents, of its certificates in force, the one whose validity
+// started last: a certificate registered while valid takes over at once, one
+// registered ahead takes over when its validity starts, whatever was
+// registered since.
+func TestServerPresentsTheMostRecentCertificateInForce(t *testing.T) {
 	t.Parallel()
 
 	server := newTestTLSServer(t)
 	now := time.Now()
-	current, next, other := newECDSAKeyPair(t), newECDSAKeyPair(t), newECDSAKeyPair(t)
+	current, renewed, scheduled, urgent := newECDSAKeyPair(t), newECDSAKeyPair(t), newECDSAKeyPair(t), newECDSAKeyPair(t)
 	client := func() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS12} }
 
-	server.register(t, "current", current, now.Add(testDay))
-	server.register(t, "next", next, now.Add(testYear))
-	server.register(t, "other", other, now.Add(2*testYear))
-	assert.Equal(t, utc(now.Add(testDay)), server.presented(t, client()), "all valid: the first registered")
+	server.registerFrom(t, "current", current, now.Add(-30*testDay), now.Add(testDay))
+	assert.Equal(t, utc(now.Add(testDay)), server.presented(t, client()))
 
-	server.expire(t, "current", current, now.Add(-time.Hour))
-	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, client()), "the first one that is valid")
+	server.registerFrom(t, "renewed", renewed, now.Add(-2*testDay), now.Add(testYear))
+	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, client()), "registered while valid: at once")
+
+	server.registerFrom(t, "scheduled", scheduled, now.Add(10*testDay), now.Add(3*testYear))
+	assert.Equal(t, utc(now.Add(testYear)), server.presented(t, client()), "not before its validity starts")
+
+	server.registerFrom(t, "urgent", urgent, now.Add(-testDay), now.Add(2*testYear))
+	assert.Equal(t, utc(now.Add(2*testYear)), server.presented(t, client()))
+
+	server.redate(t, "scheduled", scheduled, now.Add(-time.Hour), now.Add(3*testYear))
+	assert.Equal(t, utc(now.Add(3*testYear)), server.presented(t, client()),
+		"its validity has started: it takes over, another one being registered since")
+
+	server.expire(t, "scheduled", scheduled, now.Add(-time.Minute))
 	assert.Equal(t,
-		[]time.Time{utc(now.Add(testYear)), utc(now.Add(2 * testYear)), utc(now.Add(-time.Hour))},
-		server.certificates(t), "the valid ones in their order, then the expired one")
+		[]time.Time{utc(now.Add(2 * testYear)), utc(now.Add(testYear)), utc(now.Add(testDay)), utc(now.Add(-time.Minute))},
+		server.certificates(t), "the ones in force, the most recent first, then the expired one")
+}
+
+// The renewal of a certificate takes over the certificates of its key type
+// only: a server that holds one of each type keeps the same preference
+// between them, for a peer that supports both.
+func TestServerRenewsACertificateWithinItsKeyType(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	both := func() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS13} }
+	onlyECDSA := &tls.Config{
+		MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS12,
+		CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+	}
+
+	server := newTestTLSServer(t)
+	server.registerFrom(t, "ecdsa", newECDSAKeyPair(t), now.Add(-30*testDay), now.Add(testDay))
+	server.registerFrom(t, "rsa", newRSAKeyPair(t), now.Add(-30*testDay), now.Add(2*testDay))
+	server.registerFrom(t, "rsa-renewed", newRSAKeyPair(t), now.Add(-testDay), now.Add(testYear))
+	assert.Equal(t, utc(now.Add(testDay)), server.presented(t, both()), "the type registered first stays preferred")
+
+	server.registerFrom(t, "ecdsa-renewed", newECDSAKeyPair(t), now.Add(-testDay), now.Add(2*testYear))
+	assert.Equal(t, utc(now.Add(2*testYear)), server.presented(t, both()))
+	assert.Equal(t, utc(now.Add(2*testYear)), server.presented(t, onlyECDSA))
+	assert.Equal(t,
+		[]time.Time{utc(now.Add(2 * testYear)), utc(now.Add(testDay)), utc(now.Add(testYear)), utc(now.Add(2 * testDay))},
+		server.certificates(t), "each type in its place, its most recent certificate first")
 }
 
 // A valid certificate takes over an expired one of the same key type, a valid
@@ -370,4 +424,35 @@ func TestClientSkipsACertificateNotValidYet(t *testing.T) {
 		[]time.Time{now.Add(2 * testYear), now.Add(testYear)})
 
 	assert.Equal(t, utc(now.Add(testYear)), clientPresents(t, creds, tls.ECDSAWithP256AndSHA256))
+}
+
+// A remote account presents, of its certificates in force, the one whose
+// validity started last.
+func TestClientPresentsTheMostRecentCertificateInForce(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	creds := clientCredentials(t, []*testKeyPair{newECDSAKeyPair(t), newECDSAKeyPair(t), newECDSAKeyPair(t)},
+		[]time.Time{now.Add(-30 * testDay), now.Add(-testDay), now.Add(-10 * testDay)},
+		[]time.Time{now.Add(testDay), now.Add(testYear), now.Add(2 * testYear)})
+
+	assert.Equal(t, utc(now.Add(testYear)), clientPresents(t, creds, tls.ECDSAWithP256AndSHA256))
+}
+
+// The key types keep the order in which they were registered, a certificate
+// that has expired included: the renewal of the type registered first stays
+// preferred once the certificate it renews has expired.
+func TestServerKeepsItsPreferredKeyTypeOnceTheRenewedCertificateExpires(t *testing.T) {
+	t.Parallel()
+
+	server := newTestTLSServer(t)
+	now := time.Now()
+	old := newECDSAKeyPair(t)
+
+	server.registerFrom(t, "ecdsa", old, now.Add(-30*testDay), now.Add(testDay))
+	server.registerFrom(t, "rsa", newRSAKeyPair(t), now.Add(-30*testDay), now.Add(testYear))
+	server.registerFrom(t, "ecdsa-renewed", newECDSAKeyPair(t), now.Add(-testDay), now.Add(2*testYear))
+	server.expire(t, "ecdsa", old, now.Add(-time.Hour))
+
+	assert.Equal(t, utc(now.Add(2*testYear)), server.presented(t, &tls.Config{MinVersion: tls.VersionTLS13}))
 }

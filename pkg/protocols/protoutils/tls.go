@@ -2,6 +2,7 @@
 package protoutils
 
 import (
+	"cmp"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -68,29 +69,68 @@ func GetServerCertificates(db database.ReadAccess, logger *log.Logger, owner mod
 		tlsCerts = append(tlsCerts, cert)
 	}
 
-	validFirst(tlsCerts, func(cert tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
+	inForceFirst(tlsCerts, func(cert tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
 
 	return tlsCerts, nil
 }
 
-// validFirst puts the certificates valid at the given time before the others,
-// each group keeping the order of registration. The TLS layer presents the
-// first certificate the peer supports, whatever its dates: with the valid ones
-// first, a certificate registered ahead of the expiry of another takes over at
-// the first connection that follows that expiry.
-func validFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.Time) {
-	isValid := func(cert T) bool { return utils.ValidAt(leafOf(cert), now) }
+// inForceFirst orders the certificates of an object for the TLS layer, which
+// presents the first one the peer supports, whatever its dates.
+//
+// The certificates in force at the given time come first. Among them, the
+// one whose validity started last comes first: a certificate registered
+// while valid takes over at once, one registered ahead takes over when its
+// validity starts. The last one registered comes first when two started
+// together. A renewal takes over the certificates of its key type only: the
+// types keep the order in which they were registered, a certificate that has
+// expired included, so that the certificate a peer supporting several
+// receives does not change of type.
+//
+// The other certificates, expired or not valid yet, follow in the order of
+// their registration: they are what an object that holds none in force
+// presents, as it always has.
+func inForceFirst[T any](certs []T, leafOf func(T) *x509.Certificate, now time.Time) {
+	type ranked struct {
+		cert    T
+		leaf    *x509.Certificate
+		inForce bool
+		rank    int
+	}
 
-	slices.SortStableFunc(certs, func(a, b T) int {
-		switch validA, validB := isValid(a), isValid(b); {
-		case validA == validB:
+	typeRanks := map[x509.PublicKeyAlgorithm]int{}
+	list := make([]ranked, len(certs))
+
+	for i, cert := range certs {
+		leaf := leafOf(cert)
+		list[i] = ranked{cert: cert, leaf: leaf, inForce: utils.ValidAt(leaf, now), rank: i}
+
+		if leaf != nil {
+			if _, known := typeRanks[leaf.PublicKeyAlgorithm]; !known {
+				typeRanks[leaf.PublicKeyAlgorithm] = i
+			}
+		}
+	}
+
+	slices.SortStableFunc(list, func(a, b ranked) int {
+		switch {
+		case !a.inForce && !b.inForce:
 			return 0
-		case validA:
+		case !b.inForce:
 			return -1
-		default:
+		case !a.inForce:
 			return 1
 		}
+
+		return cmp.Or(
+			cmp.Compare(typeRanks[a.leaf.PublicKeyAlgorithm], typeRanks[b.leaf.PublicKeyAlgorithm]),
+			b.leaf.NotBefore.Compare(a.leaf.NotBefore),
+			cmp.Compare(b.rank, a.rank),
+		)
 	})
+
+	for i := range list {
+		certs[i] = list[i].cert
+	}
 }
 
 func GetServerTLSConfig(db database.ReadAccess, logger *log.Logger, agentID int64,
@@ -135,7 +175,7 @@ func GetClientTLSConf(logger *log.Logger, partner *model.RemoteAgent,
 		accCerts = append(accCerts, &cert)
 	}
 
-	validFirst(accCerts, func(cert *tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
+	inForceFirst(accCerts, func(cert *tls.Certificate) *x509.Certificate { return cert.Leaf }, time.Now())
 
 	config := &tls.Config{
 		ServerName:       partner.Address.Host,
