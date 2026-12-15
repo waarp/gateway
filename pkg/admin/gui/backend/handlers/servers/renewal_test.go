@@ -69,14 +69,28 @@ func TestDeleteTheLastCertificateInForce(t *testing.T) {
 	require.NoError(t, s.db.Insert(current).Run())
 	require.NoError(t, s.db.Insert(next).Run())
 
-	rec := s.post(t, permAll, s.path(srv, fmt.Sprintf("/auth/%d/delete", current.ID)), nil)
+	const confirmation = `<form class="sheet-form-actions" method="post"`
+
+	// The page says so before anything is asked: it offers nothing to confirm.
+	rec := s.get(t, permAll, s.path(srv, fmt.Sprintf("/auth/%d/delete", current.ID)))
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), `<div class="w-banner w-banner--ko"`)
+	assert.NotContains(t, rec.Body.String(), confirmation)
+
+	rec = s.get(t, permAll, s.path(srv, fmt.Sprintf("/auth/%d/delete", next.ID)))
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.NotContains(t, rec.Body.String(), `<div class="w-banner w-banner--ko"`)
+	assert.Contains(t, rec.Body.String(), confirmation, "the one that waits can go")
+
+	rec = s.post(t, permAll, s.path(srv, fmt.Sprintf("/auth/%d/delete", current.ID)), nil)
 	require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	assert.Equal(t, "text/html; charset=utf-8", rec.Header().Get("Content-Type"))
 
 	body := rec.Body.String()
 	assert.Contains(t, body, `<div class="w-banner w-banner--ko"`)
 	assert.Contains(t, body, "Ce moyen ne peut pas être supprimé.")
 	assert.Contains(t, body, "valide qu&#39;à partir du "+time.Now().Add(10*day).UTC().Format("02/01/2006"))
-	assert.NotContains(t, body, `<form class="sheet-form-actions" method="post"`, "nothing left to confirm")
+	assert.NotContains(t, body, confirmation, "nothing left to confirm")
 	assert.Contains(t, body, `<a class="w-btn w-btn--outline-dark" href="`+s.path(srv, fmt.Sprintf("/auth/%d", current.ID))+`">Retour</a>`)
 	assert.EqualValues(t, 2, s.credCount(t, srv))
 

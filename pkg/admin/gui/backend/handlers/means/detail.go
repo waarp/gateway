@@ -8,10 +8,10 @@ import (
 
 	"code.waarp.fr/lib/gui"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/liststate"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/protoform"
-	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/modules/pesit"
@@ -213,7 +213,7 @@ type deleteData struct {
 // deletePage renders the confirmation page, or, with a refusal of the
 // product, the same page that says why and offers nothing to confirm.
 func (p *Pages) deletePage(w http.ResponseWriter, r *http.Request, own *Owner, cred *model.Credential,
-	refusal error,
+	refusal error, status int,
 ) {
 	translate := p.Shell.Translator(r)
 	v := viewOf(cred)
@@ -239,11 +239,9 @@ func (p *Pages) deletePage(w http.ResponseWriter, r *http.Request, own *Owner, c
 
 	if refusal != nil {
 		data.Blocked = deletionRefusal(translate, refusal)
-
-		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 
-	p.Shell.Render(w, p.Logger, r, own.screen(data.Title, data.Title, 0, nil), deleteView(data))
+	p.Shell.Render(w, p.Logger, r, own.screen(data.Title, data.Title, status, nil), deleteView(data))
 }
 
 // deletionRefusal says a refusal of the product in the words of the user:
@@ -260,14 +258,23 @@ func deletionRefusal(translate gui.Translator, refusal error) string {
 	return refusal.Error()
 }
 
-// DeleteForm serves GET …/auth/{cid}/delete: the confirmation page.
+// DeleteForm serves GET …/auth/{cid}/delete: the confirmation page, which
+// says at once a refusal the deletion would meet.
 func (p *Pages) DeleteForm(w http.ResponseWriter, r *http.Request, own *Owner) {
 	cred, ok := p.credential(w, r, own)
 	if !ok {
 		return
 	}
 
-	p.deletePage(w, r, own, cred, nil)
+	refusal := cred.BeforeDelete(p.DB)
+	if refusal != nil && !common.Refused(refusal) {
+		p.Logger.Errorf("failed to check the deletion of the authentication means %q: %v", cred.Name, refusal)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+
+		return
+	}
+
+	p.deletePage(w, r, own, cred, refusal, 0)
 }
 
 // Delete serves POST …/auth/{cid}/delete.
@@ -278,8 +285,8 @@ func (p *Pages) Delete(w http.ResponseWriter, r *http.Request, own *Owner) {
 	}
 
 	if err := p.DB.Delete(cred).Run(); err != nil {
-		if database.IsValidationError(err) {
-			p.deletePage(w, r, own, cred, err)
+		if common.Refused(err) {
+			p.deletePage(w, r, own, cred, err, http.StatusUnprocessableEntity)
 
 			return
 		}
