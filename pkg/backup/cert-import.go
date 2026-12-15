@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
@@ -38,6 +39,21 @@ func certsNotValidYetLast[T any](list []T, nameOf func(T) string, importOne func
 	}
 
 	return nil
+}
+
+// leavesAsideExpiredCert tells whether the entry is a certificate that has
+// expired, and says so in the log. Such a certificate is of no use any more
+// and its registration is refused: it is not imported, so that a file that
+// holds one, as every export does once a certificate has been renewed, is
+// imported all the same.
+func leavesAsideExpiredCert(logger *log.Logger, cred *model.Credential, owner model.CredOwnerTable) bool {
+	if !auth.CertificateHasExpired(cred.Type, cred.Value, time.Now()) {
+		return false
+	}
+
+	logger.Warningf("The certificate %q of the %s has expired: it is not imported", cred.Name, owner.Appellation())
+
+	return true
 }
 
 // Deprecated: to be replaced by importAuth.
@@ -86,6 +102,10 @@ func importCerts(logger *log.Logger, db database.Access, list []file.Certificate
 		case src.PrivateKey != "":
 			crypto.Type = "ssh_private_key"
 			crypto.Value = src.PrivateKey
+		}
+
+		if leavesAsideExpiredCert(logger, &crypto, owner) {
+			return nil
 		}
 
 		// Create/Update

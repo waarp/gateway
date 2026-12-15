@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -17,6 +18,8 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
+	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
+	"code.waarp.fr/apps/gateway/gateway/pkg/logging/logtest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/types"
@@ -145,28 +148,91 @@ func TestImportACertificateNamedTwice(t *testing.T) {
 }
 
 // An export holds the certificates of an object as they are, the expired
-// ones included: imported over the object it comes from, such a certificate
-// is written again as it stands and does not fail the import. On an object
-// that does not hold it, it is a registration, and refused.
-func TestImportAgainACertificateThatHasExpired(t *testing.T) {
+// ones included. Such a certificate is of no use any more, and the
+// registration refuses it: the import leaves it aside, says so, and goes on,
+// where it failed as a whole. What the object already holds stays.
+func TestImportLeavesAsideACertificateThatHasExpired(t *testing.T) {
 	t.Parallel()
 
 	makeCert, keyPEM := selfSignedKey(t)
-	server, db := renewalServer(t)
-	require.NoError(t, db.Insert(&model.Credential{
-		LocalAgentID: server.NullableID(), Name: "current", Type: auth.TLSCertificate,
-		Value: makeCert(-renewalDay, renewalDay), Value2: keyPEM,
-	}).Run())
-
 	expired := makeCert(-3*renewalDay, -2*renewalDay)
-	require.NoError(t, db.Exec("UPDATE credentials SET value=? WHERE name=?", expired, "current"))
 
-	require.NoError(t, credentialsImport(nolog(t), db,
-		[]file.Credential{{Name: "current", Type: auth.TLSCertificate, Value: expired, Value2: keyPEM}}, server))
-	require.NoError(t, importCerts(nolog(t), db,
-		[]file.Certificate{{Name: "current", Certificate: expired, PrivateKey: keyPEM}}, server))
+	logged := func(t *testing.T) (*log.Logger, *bytes.Buffer) {
+		t.Helper()
 
-	other, otherDB := renewalServer(t)
-	require.Error(t, credentialsImport(nolog(t), otherDB,
-		[]file.Credential{{Name: "current", Type: auth.TLSCertificate, Value: expired, Value2: keyPEM}}, other))
+		out := &bytes.Buffer{}
+
+		return logtest.GetTestLogger(t, logtest.WithWriter(out)), out
+	}
+
+	t.Run("credentials", func(t *testing.T) {
+		t.Parallel()
+
+		server, db := renewalServer(t)
+		logger, out := logged(t)
+		require.NoError(t, credentialsImport(logger, db, []file.Credential{
+			{Name: "old", Type: auth.TLSCertificate, Value: expired, Value2: keyPEM},
+			{Name: "current", Type: auth.TLSCertificate, Value: testhelpers.LocalhostCert, Value2: testhelpers.LocalhostKey},
+		}, server))
+
+		var stored model.Credentials
+		require.NoError(t, db.Select(&stored).Where(server.GetCredCond()).Run())
+		require.Len(t, stored, 1)
+		assert.Equal(t, "current", stored[0].Name)
+		assert.Contains(t, out.String(), `"old"`)
+		assert.Contains(t, out.String(), "has expired")
+	})
+
+	t.Run("certificates", func(t *testing.T) {
+		t.Parallel()
+
+		server, db := renewalServer(t)
+		logger, out := logged(t)
+		require.NoError(t, importCerts(logger, db, []file.Certificate{
+			{Name: "old", Certificate: expired, PrivateKey: keyPEM},
+			{Name: "current", Certificate: testhelpers.LocalhostCert, PrivateKey: testhelpers.LocalhostKey},
+		}, server))
+
+		var stored model.Credentials
+		require.NoError(t, db.Select(&stored).Where(server.GetCredCond()).Run())
+		require.Len(t, stored, 1)
+		assert.Contains(t, out.String(), `"old"`)
+	})
+
+	t.Run("the certificate trusted of a partner", func(t *testing.T) {
+		t.Parallel()
+
+		server, db := renewalServer(t)
+		account := &model.LocalAccount{LocalAgentID: server.ID, Login: "partner"}
+		require.NoError(t, db.Insert(account).Run())
+
+		logger, out := logged(t)
+		require.NoError(t, credentialsImport(logger, db, []file.Credential{
+			{Name: "old", Type: auth.TLSTrustedCertificate, Value: expired},
+		}, account))
+
+		var stored model.Credentials
+		require.NoError(t, db.Select(&stored).Where(account.GetCredCond()).Run())
+		assert.Empty(t, stored)
+		assert.Contains(t, out.String(), `"old"`)
+	})
+
+	t.Run("the one the object holds stays", func(t *testing.T) {
+		t.Parallel()
+
+		server, db := renewalServer(t)
+		require.NoError(t, db.Insert(&model.Credential{
+			LocalAgentID: server.NullableID(), Name: "old", Type: auth.TLSCertificate,
+			Value: makeCert(-renewalDay, renewalDay), Value2: keyPEM,
+		}).Run())
+		require.NoError(t, db.Exec("UPDATE credentials SET value=? WHERE name=?", expired, "old"))
+
+		require.NoError(t, credentialsImport(nolog(t), db,
+			[]file.Credential{{Name: "old", Type: auth.TLSCertificate, Value: expired, Value2: keyPEM}}, server))
+
+		var stored model.Credentials
+		require.NoError(t, db.Select(&stored).Where(server.GetCredCond()).Run())
+		require.Len(t, stored, 1)
+		assert.Equal(t, expired, stored[0].Value)
+	})
 }

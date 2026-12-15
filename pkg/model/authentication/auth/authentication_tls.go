@@ -203,6 +203,19 @@ type heldCertificate struct {
 func (*heldCertificate) TableName() string   { return model.TableCredentials }
 func (*heldCertificate) Appellation() string { return model.NameCredentials }
 
+// CertificateHasExpired tells whether a value of the given type is a TLS
+// certificate, presented or trusted, whose validity has ended at the given
+// time: what the registration refuses, and what an import leaves aside.
+func CertificateHasExpired(credType, certPEM string, at time.Time) bool {
+	if credType != TLSCertificate && credType != TLSTrustedCertificate {
+		return false
+	}
+
+	leaf := leafOf(certPEM)
+
+	return leaf != nil && at.After(leaf.NotAfter)
+}
+
 // leafOf is the certificate a PEM text presents: its first certificate, as
 // the TLS layer reads it, whatever follows the last block. It is nil when
 // the text holds none that parses.

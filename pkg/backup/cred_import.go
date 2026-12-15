@@ -40,6 +40,10 @@ func credentialsImport(logger *log.Logger, db database.Access, list []file.Crede
 		credential.Value2 = src.Value2
 		owner.SetCredOwner(&credential)
 
+		if leavesAsideExpiredCert(logger, &credential, owner) {
+			return nil
+		}
+
 		// Check that the owner accepts this type, then for unique credentials
 		handler, handlErr := credential.AuthHandler(protocol)
 		if handlErr != nil {
