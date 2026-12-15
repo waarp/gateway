@@ -680,6 +680,8 @@ auth:
     type: Kind
     owner: For
     content: Content
+    blocked_title: This means cannot be deleted.
+    blocked_last_cert: "It is the last certificate in force, and the one that follows it is valid from {date} at {time} UTC only: until then, no valid certificate would be presented. Replace this certificate, add a certificate that is already valid, or delete first the certificates that are not valid yet."
   empty:
     title: No authentication means yet
     server: "Add the identity this server presents to the partners: certificate, host key or password depending on the protocol."

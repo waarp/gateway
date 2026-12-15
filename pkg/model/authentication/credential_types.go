@@ -153,6 +153,15 @@ type OwnerValidator interface {
 	ValidateFor(db database.ReadAccess, owner Owner, credID int64, value, value2 string) error
 }
 
+// RemovalValidator is an interface which can optionally be implemented by
+// authentication handlers when a value can only be removed depending on what
+// its owner holds besides.
+type RemovalValidator interface {
+	// ValidateRemoval checks whether the value of the given ID can be removed
+	// from the given owner. A refusal is a database.ValidationError.
+	ValidateRemoval(db database.ReadAccess, owner Owner, credID int64) error
+}
+
 type Result struct {
 	Success bool
 	Reason  string

@@ -134,6 +134,15 @@ func (s *regServer) trust(t *testing.T, root *regSigner) {
 	}).Run())
 }
 
+// expire gives a stored certificate dates that have passed, as time does:
+// the registration refuses them.
+func (s *regServer) expire(t *testing.T, name string) {
+	t.Helper()
+
+	expired := s.selfSigned(t, name, -30*regDay, -regDay)
+	require.NoError(t, s.db.Exec("UPDATE credentials SET value=? WHERE name=?", expired.Value, name))
+}
+
 // selfSigned is a certificate of the server signed by itself, valid between
 // the two delays from now.
 func (s *regServer) selfSigned(t *testing.T, name string, from, to time.Duration) *model.Credential {
@@ -254,8 +263,12 @@ func TestRegisterACertificateNotValidYetOnARemoteAccount(t *testing.T) {
 	}
 
 	require.ErrorIs(t, server.db.Insert(held("next", 10*regDay, 400*regDay)).Run(), auth.ErrCertNotValidYet)
-	require.NoError(t, server.db.Insert(held("current", -regDay, 5*regDay)).Run())
+	current := held("current", -regDay, 5*regDay)
+	require.NoError(t, server.db.Insert(current).Run())
 	require.NoError(t, server.db.Insert(held("next", 10*regDay, 400*regDay)).Run())
+
+	// Its last certificate in force is kept the same way.
+	require.ErrorIs(t, server.db.Delete(current).Run(), auth.ErrLastCertInForce)
 }
 
 // The chain of a certificate not valid yet is verified at the date its
@@ -314,7 +327,7 @@ func TestWriteAgainACertificateNotValidYet(t *testing.T) {
 	next := server.selfSigned(t, "next", 10*regDay, 400*regDay)
 	require.NoError(t, server.db.Insert(current).Run())
 	require.NoError(t, server.db.Insert(next).Run())
-	require.NoError(t, server.db.Delete(current).Run())
+	server.expire(t, "current")
 
 	next.Name = "renamed"
 	require.NoError(t, server.db.Update(next).Run())
@@ -335,7 +348,7 @@ func TestRegisterACopyOfACertificateNotValidYet(t *testing.T) {
 	next := server.selfSigned(t, "next", 10*regDay, 400*regDay)
 	require.NoError(t, server.db.Insert(current).Run())
 	require.NoError(t, server.db.Insert(next).Run())
-	require.NoError(t, server.db.Delete(current).Run())
+	server.expire(t, "current")
 
 	copied := &model.Credential{
 		LocalAgentID: server.agent.NullableID(), Name: "copy", Type: auth.TLSCertificate,
@@ -413,4 +426,76 @@ func TestWriteAgainACertificateWhoseAuthorityIsGone(t *testing.T) {
 
 	copied := server.credential(t, "copy", regCert(t, root, false, now.Add(-regDay), now.Add(300*regDay)))
 	require.Error(t, server.db.Insert(copied).Run(), "a registration is judged")
+}
+
+// The last certificate in force of an owner is not removed while a
+// certificate not valid yet stays: the owner would present, until its
+// validity starts, a certificate no peer accepts. The refusal gives that date.
+func TestRemoveTheLastCertificateInForce(t *testing.T) {
+	t.Parallel()
+
+	server := newRegServer(t)
+	current := server.selfSigned(t, "current", -regDay, 5*regDay)
+	other := server.selfSigned(t, "other", -regDay, 6*regDay)
+	next := server.selfSigned(t, "next", 10*regDay, 400*regDay)
+
+	require.NoError(t, server.db.Insert(current).Run())
+	require.NoError(t, server.db.Insert(other).Run())
+	require.NoError(t, server.db.Insert(next).Run())
+
+	require.NoError(t, server.db.Delete(other).Run(), "another one in force stays")
+
+	// The date given is the nearest one, to the minute, whatever the order.
+	later := server.selfSigned(t, "later", 20*regDay, 400*regDay)
+	require.NoError(t, server.db.Insert(later).Run())
+
+	err := server.db.Delete(current).Run()
+	require.ErrorIs(t, err, auth.ErrLastCertInForce)
+	require.True(t, database.IsValidationError(err), "a refusal, not a failure")
+
+	var refusal *auth.LastCertInForceError
+	require.ErrorAs(t, err, &refusal)
+	require.WithinDuration(t, time.Now().Add(10*regDay), refusal.NextValidFrom, time.Minute)
+	require.ErrorContains(t, err, refusal.NextValidFrom.UTC().Format("2006-01-02 15:04 UTC"))
+
+	require.NoError(t, server.db.Delete(later).Run())
+
+	require.NoError(t, server.db.Delete(next).Run())
+	require.NoError(t, server.db.Delete(current).Run(), "no certificate is left waiting")
+}
+
+// What is not in force is removed freely, and a certificate that has expired
+// is not one an owner waits for: its last one in force goes beside it.
+func TestRemoveACertificateBesideOnesNotInForce(t *testing.T) {
+	t.Parallel()
+
+	server := newRegServer(t)
+	current := server.selfSigned(t, "current", -regDay, 5*regDay)
+	old := server.selfSigned(t, "old", -regDay, 5*regDay)
+	next := server.selfSigned(t, "next", 10*regDay, 400*regDay)
+
+	require.NoError(t, server.db.Insert(current).Run())
+	require.NoError(t, server.db.Insert(old).Run())
+	server.expire(t, "old")
+	require.NoError(t, server.db.Delete(current).Run(), "an expired one stays: nothing is waited for")
+
+	require.NoError(t, server.db.Insert(current).Run())
+	require.NoError(t, server.db.Insert(next).Run())
+	server.expire(t, "current")
+	require.NoError(t, server.db.Delete(old).Run(), "an expired one, none being in force")
+	require.NoError(t, server.db.Delete(current).Run())
+}
+
+// A value of a type its owner no longer knows could not be registered today:
+// it is removed freely.
+func TestRemoveACredentialOfAnUnknownType(t *testing.T) {
+	t.Parallel()
+
+	server := newRegServer(t)
+	current := server.selfSigned(t, "current", -regDay, 5*regDay)
+	require.NoError(t, server.db.Insert(current).Run())
+	require.NoError(t, server.db.Exec("UPDATE credentials SET type=? WHERE name=?", "retired_type", "current"))
+
+	current.Type = "retired_type"
+	require.NoError(t, server.db.Delete(current).Run())
 }

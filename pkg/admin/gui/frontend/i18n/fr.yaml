@@ -679,6 +679,8 @@ auth:
     type: Type
     owner: Pour
     content: Contenu
+    blocked_title: Ce moyen ne peut pas être supprimé.
+    blocked_last_cert: "C'est le dernier certificat en vigueur, et celui qui lui succède n'est valide qu'à partir du {date} à {time} UTC : d'ici là, aucun certificat valide ne serait présenté. Remplacez ce certificat, ajoutez un certificat déjà valide, ou supprimez d'abord les certificats à venir."
   empty:
     title: Aucun moyen d'authentification pour l'instant
     server: "Ajoutez l'identité que ce serveur présente aux partenaires : certificat, clé d'hôte ou mot de passe selon le protocole."

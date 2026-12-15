@@ -193,6 +193,30 @@ func (c *Credential) validateValue(db database.ReadAccess, owner CredOwnerTable,
 	return handler.Validate(db, c.Value, c.Value2, "", owner.Host(), owner.IsServer())
 }
 
+// BeforeDelete is called before deleting the credential from the database.
+// It asks the handler of the authentication method, when it has a say,
+// whether its owner can do without this value.
+func (c *Credential) BeforeDelete(db database.Access) error {
+	owner, handler, err := c.getOwner(db)
+	if err != nil {
+		// A value that could not be registered today is removed freely.
+		if database.IsValidationError(err) {
+			return nil
+		}
+
+		return err
+	}
+
+	if validator, ok := handler.(authentication.RemovalValidator); ok {
+		// A refusal of the handler is a validation error; a failure is not.
+		if valErr := validator.ValidateRemoval(db, owner, c.ID); valErr != nil {
+			return fmt.Errorf("failed to remove the %s: %w", c.Type, valErr)
+		}
+	}
+
+	return nil
+}
+
 func (c *Credential) AfterInsert(db database.Access) error {
 	return c.Deserialize(db)
 }

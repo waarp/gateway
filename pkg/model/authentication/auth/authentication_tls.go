@@ -77,11 +77,9 @@ var ErrCertNotValidYet = errors.New("the certificate is not valid yet, " +
 func (TLSCertHandler) ValidateFor(db database.ReadAccess, owner authentication.Owner, credID int64,
 	value, value2 string,
 ) error {
-	var held database.Slice[*heldCertificate]
-
-	cond, ownerID := owner.GetCredCond()
-	if dbErr := db.Select(&held).Where(cond, ownerID).Where("type=?", TLSCertificate).Run(); dbErr != nil {
-		return fmt.Errorf("failed to retrieve the certificates of the owner: %w", dbErr)
+	held, dbErr := heldCertificates(db, owner)
+	if dbErr != nil {
+		return dbErr
 	}
 
 	if slices.ContainsFunc(held, func(cert *heldCertificate) bool {
@@ -104,6 +102,71 @@ func (TLSCertHandler) ValidateFor(db database.ReadAccess, owner authentication.O
 	}
 
 	return nil
+}
+
+// ErrLastCertInForce is the refusal to remove the last certificate in force
+// of an owner while a certificate not valid yet stays.
+var ErrLastCertInForce = errors.New("this certificate is the last one of its owner that is valid today")
+
+// LastCertInForceError is ErrLastCertInForce with the time from which the
+// owner would present a valid certificate again.
+type LastCertInForceError struct {
+	NextValidFrom time.Time
+}
+
+func (e *LastCertInForceError) Error() string {
+	return fmt.Sprintf("%v, and what its owner keeps is valid from %s at the earliest: replace this certificate, "+
+		"register one that is valid today, or remove first the certificates that are not valid yet",
+		ErrLastCertInForce, e.NextValidFrom.UTC().Format("2006-01-02 15:04 UTC"))
+}
+
+func (*LastCertInForceError) Unwrap() error { return ErrLastCertInForce }
+
+// ValidateRemoval refuses to remove the last certificate in force of an
+// owner that keeps one whose validity has not started: until then, the owner
+// would present a certificate that is not valid. An owner is left without
+// any certificate freely.
+func (TLSCertHandler) ValidateRemoval(db database.ReadAccess, owner authentication.Owner, credID int64) error {
+	held, dbErr := heldCertificates(db, owner)
+	if dbErr != nil {
+		return dbErr
+	}
+
+	now := time.Now()
+
+	var (
+		removed *x509.Certificate
+		next    *x509.Certificate
+	)
+
+	for _, cert := range held {
+		switch leaf := leafOf(cert.Value); {
+		case cert.ID == credID:
+			removed = leaf
+		case utils.ValidAt(leaf, now):
+			return nil
+		case leaf != nil && now.Before(leaf.NotBefore) && (next == nil || leaf.NotBefore.Before(next.NotBefore)):
+			next = leaf
+		}
+	}
+
+	if next == nil || !utils.ValidAt(removed, now) {
+		return nil
+	}
+
+	return database.NewValidationErrorf("%w", &LastCertInForceError{NextValidFrom: next.NotBefore})
+}
+
+// heldCertificates reads the certificates an owner holds.
+func heldCertificates(db database.ReadAccess, owner authentication.Owner) ([]*heldCertificate, error) {
+	var held database.Slice[*heldCertificate]
+
+	cond, ownerID := owner.GetCredCond()
+	if err := db.Select(&held).Where(cond, ownerID).Where("type=?", TLSCertificate).Run(); err != nil {
+		return nil, fmt.Errorf("failed to retrieve the certificates of the owner: %w", err)
+	}
+
+	return held, nil
 }
 
 // verificationTime is the time at which the chain of a certificate is

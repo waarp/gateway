@@ -1,6 +1,7 @@
 package means
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/liststate"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/protoform"
+	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/modules/pesit"
@@ -204,9 +206,15 @@ type deleteData struct {
 	TabsLabel string
 	CancelURL string
 	Action    string
+	// Blocked says why the means cannot be deleted, when the product refuses.
+	Blocked string
 }
 
-func (p *Pages) deletePage(w http.ResponseWriter, r *http.Request, own *Owner, cred *model.Credential) {
+// deletePage renders the confirmation page, or, with a refusal of the
+// product, the same page that says why and offers nothing to confirm.
+func (p *Pages) deletePage(w http.ResponseWriter, r *http.Request, own *Owner, cred *model.Credential,
+	refusal error,
+) {
 	translate := p.Shell.Translator(r)
 	v := viewOf(cred)
 
@@ -228,7 +236,28 @@ func (p *Pages) deletePage(w http.ResponseWriter, r *http.Request, own *Owner, c
 	}
 
 	data.Tabs = tabs
+
+	if refusal != nil {
+		data.Blocked = deletionRefusal(translate, refusal)
+
+		w.WriteHeader(http.StatusUnprocessableEntity)
+	}
+
 	p.Shell.Render(w, p.Logger, r, own.screen(data.Title, data.Title, 0, nil), deleteView(data))
+}
+
+// deletionRefusal says a refusal of the product in the words of the user:
+// the last certificate in force, with the time from which the one that
+// follows is valid. Any other cause is shown as the product says it.
+func deletionRefusal(translate gui.Translator, refusal error) string {
+	if last := new(auth.LastCertInForceError); errors.As(refusal, &last) {
+		from := last.NextValidFrom.UTC()
+
+		return translate("auth.delete.blocked_last_cert",
+			"date", from.Format(translate("auth.date")), "time", from.Format("15:04"))
+	}
+
+	return refusal.Error()
 }
 
 // DeleteForm serves GET …/auth/{cid}/delete: the confirmation page.
@@ -238,7 +267,7 @@ func (p *Pages) DeleteForm(w http.ResponseWriter, r *http.Request, own *Owner) {
 		return
 	}
 
-	p.deletePage(w, r, own, cred)
+	p.deletePage(w, r, own, cred, nil)
 }
 
 // Delete serves POST …/auth/{cid}/delete.
@@ -249,6 +278,12 @@ func (p *Pages) Delete(w http.ResponseWriter, r *http.Request, own *Owner) {
 	}
 
 	if err := p.DB.Delete(cred).Run(); err != nil {
+		if database.IsValidationError(err) {
+			p.deletePage(w, r, own, cred, err)
+
+			return
+		}
+
 		p.Logger.Errorf("failed to delete the authentication means %q: %v", cred.Name, err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 

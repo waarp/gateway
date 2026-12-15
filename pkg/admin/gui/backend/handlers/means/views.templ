@@ -488,8 +488,12 @@ templ deleteView(d deleteData) {
 	</div>
 	@TabsNav(d.TabsLabel, d.Tabs)
 	<div class="w-card">
-		<p class="sheet-lead">{ d.Text }</p>
-		<dl class="w-deflist">
+		if d.Blocked != "" {
+			@gui.Banner(gui.BannerProps{Kind: "ko", Title: gui.T(ctx, "auth.delete.blocked_title"), Text: d.Blocked})
+		} else {
+			<p class="sheet-lead">{ d.Text }</p>
+		}
+		<dl class={ "w-deflist", templ.KV("sheet-deflist", d.Blocked != "") }>
 			<dt>{ gui.T(ctx, "auth.delete.means") }</dt>
 			<dd>{ d.Name }</dd>
 			<dt>{ gui.T(ctx, "auth.delete.type") }</dt>
@@ -499,6 +503,10 @@ templ deleteView(d deleteData) {
 			<dt>{ gui.T(ctx, "auth.delete.content") }</dt>
 			<dd>{ d.Summary }</dd>
 		</dl>
-		<form class="sheet-form-actions" method="post" action={ templ.SafeURL(d.Action) }>@gui.FormActions(gui.FormActionsProps{CancelURL: d.CancelURL, Danger: true, Title: d.Title})</form>
+		if d.Blocked != "" {
+			<div class="w-form__actions sheet-form-actions"><a class="w-btn w-btn--outline-dark" href={ templ.SafeURL(d.CancelURL) }>{ gui.T(ctx, "action.back") }</a></div>
+		} else {
+			<form class="sheet-form-actions" method="post" action={ templ.SafeURL(d.Action) }>@gui.FormActions(gui.FormActionsProps{CancelURL: d.CancelURL, Danger: true, Title: d.Title})</form>
+		}
 	</div>
 }
