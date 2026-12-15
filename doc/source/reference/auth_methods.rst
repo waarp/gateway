@@ -179,6 +179,49 @@ Il y a 3 cas de figure possible dans ce cas:
    préalablement rattaché au compte concerné pour que la correlation puisse se
    faire.
 
+.. _reference-auth-tls-renewal:
+
+Renouvellement d'un certificat TLS
+----------------------------------
+
+Un serveur local ou un compte distant peut détenir plusieurs certificats TLS.
+À chaque connexion, Gateway présente celui qui est en vigueur à cet instant,
+d'après son horloge :
+
+- un certificat dont la validité n'a pas commencé, ou qui a expiré, n'est pas
+  présenté tant qu'un autre est en vigueur ;
+- quand plusieurs certificats sont en vigueur, le plus récent est présenté :
+  celui dont la validité a commencé le plus tard. La comparaison se fait entre
+  certificats de même type de clé (RSA, ECDSA, Ed25519) ; un pair qui
+  n'accepte qu'un type de clé reçoit le certificat de ce type.
+
+Le changement se fait à la connexion suivante, sans redémarrer le service.
+Une connexion déjà établie n'est pas touchée, et un pair qui reprend une
+session TLS ne voit le nouveau certificat qu'à sa prochaine négociation
+complète.
+
+Pour préparer une relève, il suffit d'ajouter le nouveau certificat à côté de
+l'ancien :
+
+- si sa validité n'a pas commencé, il est enregistré et attend : l'ancien reste
+  présenté jusqu'à la date de début du nouveau, qui prend alors sa place, même
+  si l'ancien n'a pas encore expiré ;
+- si sa validité a déjà commencé, il est présenté dès son ajout. Un certificat
+  déjà valide que le partenaire ne connaît pas encore s'ajoute donc le jour
+  convenu avec lui.
+
+Un certificat dont la validité n'a pas commencé n'est accepté que si l'objet
+détient déjà un certificat valide ; un certificat expiré est toujours refusé.
+Tant qu'un certificat attend son heure, le dernier certificat en vigueur de
+l'objet ne peut pas être supprimé : il faut le remplacer, ajouter un
+certificat valide, ou supprimer d'abord celui qui attend.
+
+.. note::
+
+   Les dates sont comparées à l'horloge de la machine qui héberge Gateway. Un
+   écart d'horloge avec le partenaire décale d'autant l'instant de la relève :
+   mieux vaut prévoir un recouvrement entre les deux certificats.
+
 Clés SSH
 --------
 

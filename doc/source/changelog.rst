@@ -3,6 +3,14 @@
 Historique des versions
 =======================
 
+* :feature:`935` Un serveur ou un compte distant qui détient plusieurs
+  certificats TLS présente celui qui est en vigueur à la connexion, le plus
+  récent d'abord : une relève se prépare en ajoutant le certificat suivant
+  avant sa date de début (voir :ref:`le guide <reference-auth-tls-renewal>`).
+  À la montée de version, un objet qui détient déjà plusieurs certificats
+  valides présente le plus récent, et non plus le premier enregistré.
+* :bug:`935` L'import d'une configuration n'échoue plus sur un certificat TLS
+  expiré : celui-ci est laissé de côté et nommé au journal.
 * :bug:`939` La commande ``change-aes-passphrase`` pour changer la clé AES de
   chiffrement de la base de données n'échoue désormais plus si une des valeurs
   chiffrées n'est plus valide. Typiquement, cela signifie que la commande

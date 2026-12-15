@@ -106,6 +106,12 @@ dont le certificat a expiré, un protocole inconnu). Les données importées
 repassent par les contrôles de la Gateway : un fichier exporté d'une instance
 dont un objet n'est plus valide peut être refusé à l'import.
 
+Un certificat TLS expiré fait exception : il n'est pas importé, et le journal
+de la passerelle le nomme avec l'objet qui le portait. Le reste du fichier est
+importé. Ce que l'objet détenait déjà sous ce nom n'est pas modifié. Après un
+import, le journal dit donc si un serveur ou un partenaire a perdu un
+certificat en chemin.
+
 
 Et par l'API
 ============
