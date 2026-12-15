@@ -46,14 +46,45 @@ func certsNotValidYetLast[T any](list []T, nameOf func(T) string, importOne func
 // and its registration is refused: it is not imported, so that a file that
 // holds one, as every export does once a certificate has been renewed, is
 // imported all the same.
-func leavesAsideExpiredCert(logger *log.Logger, cred *model.Credential, owner model.CredOwnerTable) bool {
+func leavesAsideExpiredCert(logger *log.Logger, db database.ReadAccess, cred *model.Credential,
+	owner model.CredOwnerTable,
+) bool {
 	if !auth.CertificateHasExpired(cred.Type, cred.Value, time.Now()) {
 		return false
 	}
 
-	logger.Warningf("The certificate %q of the %s has expired: it is not imported", cred.Name, owner.Appellation())
+	logger.Warningf("The certificate %q of the %s has expired: it is not imported",
+		cred.Name, describeOwner(db, owner))
 
 	return true
+}
+
+// describeOwner names the owner of a credential as the warnings of an import
+// name it: an account with the server or the partner it belongs to, when it
+// can be read.
+func describeOwner(db database.ReadAccess, owner model.CredOwnerTable) string {
+	switch owner := owner.(type) {
+	case *model.LocalAgent:
+		return fmt.Sprintf("server %q", owner.Name)
+	case *model.RemoteAgent:
+		return fmt.Sprintf("partner %q", owner.Name)
+	case *model.LocalAccount:
+		var server model.LocalAgent
+		if err := db.Get(&server, "id=?", owner.LocalAgentID).Run(); err == nil {
+			return fmt.Sprintf("local account %q on server %q", owner.Login, server.Name)
+		}
+
+		return fmt.Sprintf("local account %q", owner.Login)
+	case *model.RemoteAccount:
+		var partner model.RemoteAgent
+		if err := db.Get(&partner, "id=?", owner.RemoteAgentID).Run(); err == nil {
+			return fmt.Sprintf("remote account %q on partner %q", owner.Login, partner.Name)
+		}
+
+		return fmt.Sprintf("remote account %q", owner.Login)
+	default:
+		return owner.Appellation()
+	}
 }
 
 // Deprecated: to be replaced by importAuth.
@@ -104,7 +135,7 @@ func importCerts(logger *log.Logger, db database.Access, list []file.Certificate
 			crypto.Value = src.PrivateKey
 		}
 
-		if leavesAsideExpiredCert(logger, &crypto, owner) {
+		if leavesAsideExpiredCert(logger, db, &crypto, owner) {
 			return nil
 		}
 

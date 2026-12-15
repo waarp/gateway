@@ -179,8 +179,7 @@ func TestImportLeavesAsideACertificateThatHasExpired(t *testing.T) {
 		require.NoError(t, db.Select(&stored).Where(server.GetCredCond()).Run())
 		require.Len(t, stored, 1)
 		assert.Equal(t, "current", stored[0].Name)
-		assert.Contains(t, out.String(), `"old"`)
-		assert.Contains(t, out.String(), "has expired")
+		assert.Contains(t, out.String(), `The certificate "old" of the server "server" has expired: it is not imported`)
 	})
 
 	t.Run("certificates", func(t *testing.T) {
@@ -214,7 +213,7 @@ func TestImportLeavesAsideACertificateThatHasExpired(t *testing.T) {
 		var stored model.Credentials
 		require.NoError(t, db.Select(&stored).Where(account.GetCredCond()).Run())
 		assert.Empty(t, stored)
-		assert.Contains(t, out.String(), `"old"`)
+		assert.Contains(t, out.String(), `The certificate "old" of the local account "partner" on server "server" has expired`)
 	})
 
 	t.Run("the one the object holds stays", func(t *testing.T) {

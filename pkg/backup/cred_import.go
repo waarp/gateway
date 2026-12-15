@@ -40,7 +40,7 @@ func credentialsImport(logger *log.Logger, db database.Access, list []file.Crede
 		credential.Value2 = src.Value2
 		owner.SetCredOwner(&credential)
 
-		if leavesAsideExpiredCert(logger, &credential, owner) {
+		if leavesAsideExpiredCert(logger, db, &credential, owner) {
 			return nil
 		}
 

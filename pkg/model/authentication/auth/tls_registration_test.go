@@ -20,6 +20,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/modeltest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/types"
+	"code.waarp.fr/apps/gateway/gateway/pkg/utils/compatibility"
 )
 
 const (
@@ -498,4 +499,19 @@ func TestRemoveACredentialOfAnUnknownType(t *testing.T) {
 
 	current.Type = "retired_type"
 	require.NoError(t, server.db.Delete(current).Run())
+}
+
+// Only a TLS certificate, presented or trusted, is judged on its dates: the
+// historic R66 certificate, expired long ago, is a value of another type that
+// its own handler accepts as it is.
+func TestCertificateHasExpiredJudgesTLSCertificatesOnly(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+	historic := compatibility.LegacyR66CertPEM
+
+	require.True(t, auth.CertificateHasExpired(auth.TLSCertificate, historic, now))
+	require.True(t, auth.CertificateHasExpired(auth.TLSTrustedCertificate, historic, now))
+	require.False(t, auth.CertificateHasExpired("r66_legacy_certificate", historic, now))
+	require.False(t, auth.CertificateHasExpired(auth.TLSCertificate, "not a certificate", now))
 }
