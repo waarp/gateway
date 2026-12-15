@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`917` Un transfert PeSIT avec des tailles d'articles invalide tombe
+  désormais en erreur. Précédemment, des tailles invalides étaient silencieusement
+  remplacées avec la taille par défaut.
 * :bug:`919` Correction d'une erreur de requête SQL qui empêchait le démarrage
   de l'application avec une base de données PostgreSQL.
 * :bug:`918` Un avertissement est désormais logué lorsqu'un import comprend un

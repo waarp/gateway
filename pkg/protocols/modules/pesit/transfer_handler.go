@@ -435,7 +435,10 @@ func (t *transferHandler) receiveTransfer(trans articleReceiver) error {
 
 func (t *transferHandler) sendTransfer(trans *pesit.ServerTransfer) error {
 	format := getArticlesFormat(t.pip)
-	lengths, isMArticles := isMultiArticles(t.pip)
+	lengths, isMArticles, artErr := isMultiArticles(t.pip)
+	if artErr != nil {
+		return toPesitErr(pesit.CodeInternalError, artErr)
+	}
 
 	separator, sepErr := getArticlesSeparator(t.pip)
 	if sepErr != nil {
@@ -452,8 +455,7 @@ func (t *transferHandler) sendTransfer(trans *pesit.ServerTransfer) error {
 		return nil
 	}
 
-	size := getArticlesSize(t.pip)
-
+	size := getArticlesSize(lengths)
 	trans.SetArticleFormat(format)
 	trans.SetArticleSize(size)
 

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/pipeline"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -134,4 +135,18 @@ func TestDelimitedArticlesResume(t *testing.T) {
 	content, err := os.ReadFile(serverTrans.LocalPath)
 	require.NoError(t, err)
 	assert.Equal(t, expectedContent, string(content))
+}
+
+func TestDelimitedArticlesInvalid(t *testing.T) {
+	db := gwtesting.Database(t)
+	ctx := gwtesting.TestTransferCtx(t, db, Pesit, nil, nil, nil)
+
+	ctx.TransferPush.TransferInfo[articlesLengthsKey] = []map[string]any{{"l": 80, "c": 0}}
+	pip := ctx.PushPipeline(t)
+	pip.NoServerTransfer()
+
+	var err *pipeline.Error
+	require.ErrorAs(t, pip.Run(), &err, "the transfer should end in error")
+	require.Equal(t, types.TeInternal, err.Code())
+	require.ErrorContains(t, err, "failed to parse articles lengths")
 }
