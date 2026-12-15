@@ -233,19 +233,23 @@ func setTransInfo[T cmp.Ordered](pip *pipeline.Pipeline, key string, val T) {
 
 // getArticlesLengths returns the lengths of the articles declared in the
 // transfer info, nil when there are none.
-func getArticlesLengths(pip *pipeline.Pipeline) *articleLengths {
+func getArticlesLengths(pip *pipeline.Pipeline) (*articleLengths, *pipeline.Error) {
 	lengths, err := utils.GetAs[*articleLengths](pip.TransCtx.Transfer.TransferInfo, articlesLengthsKey)
-	if err != nil || lengths.Len() == 0 {
-		return nil
+	if err != nil && !errors.Is(err, utils.ErrKeyNotFound) {
+		return nil, pipeline.NewErrorWith(err, types.TeInternal,
+			"failed to parse articles lengths (__articleLengths__)")
 	}
 
-	return lengths
+	return lengths, nil
 }
 
-func isMultiArticles(pip *pipeline.Pipeline) (*articleLengths, bool) {
-	lengths := getArticlesLengths(pip)
+func isMultiArticles(pip *pipeline.Pipeline) (*articleLengths, bool, *pipeline.Error) {
+	lengths, err := getArticlesLengths(pip)
+	if err != nil {
+		return nil, false, err
+	}
 
-	return lengths, lengths != nil
+	return lengths, lengths != nil, nil
 }
 
 func getArticlesFormat(pip *pipeline.Pipeline) pesit.ArticleFormat {
@@ -264,13 +268,12 @@ func getArticlesFormat(pip *pipeline.Pipeline) pesit.ArticleFormat {
 	}
 }
 
-func getArticlesSize(pip *pipeline.Pipeline) uint16 {
-	lengths := getArticlesLengths(pip)
-	if lengths == nil {
-		return defaultArticleSize
+func getArticlesSize(lengths *articleLengths) uint16 {
+	if size := lengths.Max(); size != 0 {
+		return lengths.Max()
 	}
 
-	return lengths.Max()
+	return defaultArticleSize
 }
 
 func addArticleFormat(pip *pipeline.Pipeline, f interface {
@@ -314,9 +317,11 @@ func getSendArticlesSize(pip *pipeline.Pipeline, file io.ReadSeeker) (uint16, *p
 		return 0, sepErr
 	}
 
-	if _, hasLengths := isMultiArticles(pip); separator == nil || hasLengths ||
-		getArticlesFormat(pip) != pesit.FormatVariable {
-		return getArticlesSize(pip), nil
+	lengths, hasLengths, artErr := isMultiArticles(pip)
+	if artErr != nil {
+		return 0, artErr
+	} else if separator == nil || hasLengths || getArticlesFormat(pip) != pesit.FormatVariable {
+		return getArticlesSize(lengths), nil
 	}
 
 	var (

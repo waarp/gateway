@@ -367,7 +367,10 @@ func (c *clientTransfer) Send(fullFile protocol.SendFile) *pipeline.Error {
 
 	return c.dataTransfer(func() *pipeline.Error {
 		format := getArticlesFormat(c.pip)
-		artLengths, isMArt := isMultiArticles(c.pip)
+		artLengths, isMArt, artErr := isMultiArticles(c.pip)
+		if artErr != nil {
+			return sendFailed(artErr)
+		}
 
 		separator, sepErr := getArticlesSeparator(c.pip)
 		if sepErr != nil {
