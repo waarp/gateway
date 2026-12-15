@@ -123,6 +123,10 @@ func (l *LocalAgent) BeforeWrite(db database.Access) error {
 		)
 	}
 
+	return l.Serialize(db)
+}
+
+func (l *LocalAgent) Serialize(db database.Access) error {
 	if err := compatibility.EncryptR66ServerPassword(db, l.Protocol, l.ProtoConfig); err != nil {
 		return fmt.Errorf("failed to encrypt the R66 server password: %w", err)
 	}
@@ -230,6 +234,10 @@ func (l *LocalAgent) AfterUpdate(db database.Access) error {
 }
 
 func (l *LocalAgent) AfterRead(db database.ReadAccess) error {
+	return l.Deserialize(db)
+}
+
+func (l *LocalAgent) Deserialize(db database.ReadAccess) error {
 	if err := compatibility.DecryptR66ServerPassword(db, l.Protocol, l.ProtoConfig); err != nil {
 		return fmt.Errorf("failed to decrypt the R66 server password: %w", err)
 	}
