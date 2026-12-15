@@ -177,26 +177,23 @@ func (c *Credential) validate(db database.Access) error {
 		return database.NewValidationErrorf("failed to validate authentication value: %w", err)
 	}
 
-	if ser, ok := handler.(authentication.Serializer); ok {
-		var err error
-		if c.Value, c.Value2, err = ser.ToDB(db, c.Value, c.Value2); err != nil {
-			return fmt.Errorf("failed to serialize the authentication value: %w", err)
-		}
-	}
-
-	return nil
+	return c.serialize(db, handler)
 }
 
 func (c *Credential) AfterInsert(db database.Access) error {
-	return c.AfterRead(db)
+	return c.Deserialize(db)
 }
 
 func (c *Credential) AfterUpdate(db database.Access) error {
-	return c.AfterRead(db)
+	return c.Deserialize(db)
 }
 
 // AfterRead deserializes the authentication value (when it is relevant).
 func (c *Credential) AfterRead(db database.ReadAccess) error {
+	return c.Deserialize(db)
+}
+
+func (c *Credential) Deserialize(db database.ReadAccess) error {
 	_, handler, ownErr := c.getOwner(db)
 	if ownErr != nil {
 		return ownErr
@@ -210,6 +207,26 @@ func (c *Credential) AfterRead(db database.ReadAccess) error {
 				"failed to deserialize the authentication value: %w",
 				err,
 			)
+		}
+	}
+
+	return nil
+}
+
+func (c *Credential) Serialize(db database.Access) error {
+	_, handler, ownErr := c.getOwner(db)
+	if ownErr != nil {
+		return ownErr
+	}
+
+	return c.serialize(db, handler)
+}
+
+func (c *Credential) serialize(db database.Access, handler authentication.Handler) error {
+	if ser, ok := handler.(authentication.Serializer); ok {
+		var err error
+		if c.Value, c.Value2, err = ser.ToDB(db, c.Value, c.Value2); err != nil {
+			return fmt.Errorf("failed to serialize the authentication value: %w", err)
 		}
 	}
 

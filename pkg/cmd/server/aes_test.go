@@ -20,6 +20,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/modules/r66"
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/modules/sftp"
 	parse "code.waarp.fr/apps/gateway/gateway/pkg/tk/config"
+	"code.waarp.fr/apps/gateway/gateway/pkg/utils/compatibility"
 	"code.waarp.fr/apps/gateway/gateway/pkg/utils/testhelpers"
 )
 
@@ -34,6 +35,9 @@ func TestChangeAESPassphrase(t *testing.T) {
 
 		servTLSCert = testhelpers.LocalhostCert
 		servTLSKey  = testhelpers.LocalhostKey
+
+		expiredCert = compatibility.LegacyR66CertPEM
+		expiredKey  = compatibility.LegacyR66KeyPEM
 
 		cloudSecret = "cld_sec"
 	)
@@ -102,6 +106,15 @@ func TestChangeAESPassphrase(t *testing.T) {
 			Value2:       servTLSKey,
 		}
 		So(db.Insert(tlsCertCred).Run(), ShouldBeNil)
+
+		tlsExpiredCertCred := &model.Credential{
+			LocalAgentID: server.NullableID(),
+			Name:         "expired",
+			Type:         auth.TLSCertificate,
+			Value:        expiredCert,
+			Value2:       expiredKey,
+		}
+		So(db.Insert(noHookObject[*model.Credential]{tlsExpiredCertCred}).Run(), ShouldBeNil)
 
 		cloud := &model.CloudInstance{
 			Name:   "cloud",
@@ -190,7 +203,7 @@ func TestChangeAESPassphrase(t *testing.T) {
 					})
 
 					Convey("Then the TLS private keys should have been re-encrypted", func() {
-						row := db.QueryRow("SELECT value2 FROM credentials WHERE type=?", auth.TLSCertificate)
+						row := db.QueryRow("SELECT value2 FROM credentials WHERE name=?", auth.TLSCertificate)
 
 						var cipherText string
 						So(row.Scan(&cipherText), ShouldBeNil)
@@ -198,6 +211,17 @@ func TestChangeAESPassphrase(t *testing.T) {
 						pswd, aesErr := database.AESDecrypt(newAEAD, cipherText)
 						So(aesErr, ShouldBeNil)
 						So(pswd, ShouldEqual, servTLSKey)
+					})
+
+					Convey("Then the expired TLS private keys should have been re-encrypted", func() {
+						row := db.QueryRow("SELECT value2 FROM credentials WHERE name=?", "expired")
+
+						var cipherText string
+						So(row.Scan(&cipherText), ShouldBeNil)
+
+						pswd, aesErr := database.AESDecrypt(newAEAD, cipherText)
+						So(aesErr, ShouldBeNil)
+						So(pswd, ShouldEqual, expiredKey)
 					})
 
 					Convey("Then the cloud secrets should have been re-encrypted", func() {

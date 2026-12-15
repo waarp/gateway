@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :bug:`939` La commande ``change-aes-passphrase`` pour changer la clé AES de
+  chiffrement de la base de données n'échoue désormais plus si une des valeurs
+  chiffrées n'est plus valide. Typiquement, cela signifie que la commande
+  n'échouera plus si la base contient un certificat expiré.
 * :bug:`917` Un transfert PeSIT avec des tailles d'articles invalide tombe
   désormais en erreur. Précédemment, des tailles invalides étaient silencieusement
   remplacées avec la taille par défaut.

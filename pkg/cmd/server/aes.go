@@ -10,6 +10,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/modules/r66"
 	"code.waarp.fr/apps/gateway/gateway/pkg/protocols/modules/sftp"
+	"code.waarp.fr/apps/gateway/gateway/pkg/snmp"
 	parse "code.waarp.fr/apps/gateway/gateway/pkg/tk/config"
 )
 
@@ -53,23 +54,50 @@ func (c *ChangeAESPassphrase) Run(db *database.DB) error {
 	return nil
 }
 
-type noHookLocalAgent struct {
-	model.LocalAgent
+type serializer interface {
+	Serialize(database.Access) error
+	Deserialize(database.ReadAccess) error
 }
 
-func (*noHookLocalAgent) TableName() string                 { return model.TableLocAgents }
-func (*noHookLocalAgent) Appellation() string               { return model.NameLocalAgent }
-func (*noHookLocalAgent) AfterUpdate(database.Access) error { return nil }
+type noHookObject[T database.UpdateBean] struct {
+	Obj T `gorm:"embedded"`
+}
+
+func (o noHookObject[T]) GetID() int64                         { return o.Obj.GetID() }
+func (o noHookObject[T]) TableName() string                    { return o.Obj.TableName() }
+func (o noHookObject[T]) Appellation() string                  { return o.Obj.Appellation() }
+func (o noHookObject[T]) AfterInsert(db database.Access) error { return o.AfterRead(db) }
+func (o noHookObject[T]) AfterUpdate(db database.Access) error { return o.AfterRead(db) }
+
+func (o noHookObject[T]) AfterRead(db database.ReadAccess) error {
+	if ser, isSer := any(o.Obj).(serializer); isSer {
+		//nolint:wrapcheck //wrapping adds nothing here
+		return ser.Deserialize(db)
+	}
+
+	return nil
+}
+
+func (o noHookObject[T]) BeforeWrite(db database.Access) error {
+	if ser, isSer := any(o.Obj).(serializer); isSer {
+		//nolint:wrapcheck //wrapping adds nothing here
+		return ser.Serialize(db)
+	}
+
+	return nil
+}
+
+type slice[T database.UpdateBean] = database.Slice[noHookObject[T]]
 
 func changeAgentsAESPassphrase(db *database.DB, newAEAD cipher.AEAD) error {
 	owner := db.Config.GatewayName
 
-	var servers database.Slice[*noHookLocalAgent]
+	var servers slice[*model.LocalAgent]
 	if err := db.Select(&servers).In("protocol", r66.R66, r66.R66TLS).Run(); err != nil {
 		return fmt.Errorf("failed to retrieve the R66 servers: %w", err)
 	}
 
-	var creds model.Credentials
+	var creds slice[*model.Credential]
 	if err := db.Select(&creds).Where(`
 		local_agent_id IN (SELECT id FROM local_agents WHERE owner=?) OR
 		remote_agent_id IN (SELECT id FROM remote_agents WHERE owner=?) OR
@@ -82,9 +110,20 @@ func changeAgentsAESPassphrase(db *database.DB, newAEAD cipher.AEAD) error {
 		return fmt.Errorf("failed to retrieve the credentials: %w", err)
 	}
 
-	var clouds model.CloudInstances
+	var clouds slice[*model.CloudInstance]
 	if err := db.Select(&clouds).Where("secret<>''").Run(); err != nil {
 		return fmt.Errorf("failed to retrieve the cloud instances: %w", err)
+	}
+
+	var snmpMonitors slice[*snmp.MonitorConfig]
+	if err := db.Select(&snmpMonitors).Where(`snmp_v3_auth_passphrase<>'' 
+		OR snmp_v3_priv_passphrase<>''`).Run(); err != nil {
+		return fmt.Errorf("failed to retrieve the SNMP monitors: %w", err)
+	}
+
+	var snmpServers slice[*snmp.ServerConfig]
+	if err := db.Select(&snmpServers).Run(); err != nil {
+		return fmt.Errorf("failed to retrieve the SNMP server: %w", err)
 	}
 
 	db.ChangeAEAD(newAEAD)
@@ -93,19 +132,31 @@ func changeAgentsAESPassphrase(db *database.DB, newAEAD cipher.AEAD) error {
 	return db.Transaction(func(db *database.Session) error {
 		for _, server := range servers {
 			if err := db.Update(server).Run(); err != nil {
-				return fmt.Errorf("failed to update the R66 server %q: %w", server.Name, err)
+				return fmt.Errorf("failed to update the R66 server %q: %w", server.Obj.Name, err)
 			}
 		}
 
 		for _, cred := range creds {
 			if err := db.Update(cred).Run(); err != nil {
-				return fmt.Errorf("failed to update the credential %q: %w", cred.Name, err)
+				return fmt.Errorf("failed to update the credential %q: %w", cred.Obj.Name, err)
 			}
 		}
 
 		for _, cloud := range clouds {
 			if err := db.Update(cloud).Run(); err != nil {
-				return fmt.Errorf("failed to update the cloud instance %q: %w", cloud.Name, err)
+				return fmt.Errorf("failed to update the cloud instance %q: %w", cloud.Obj.Name, err)
+			}
+		}
+
+		for _, monitor := range snmpMonitors {
+			if err := db.Update(monitor).Run(); err != nil {
+				return fmt.Errorf("failed to update the SNMP monitor %q: %w", monitor.Obj.Name, err)
+			}
+		}
+
+		for _, server := range snmpServers {
+			if err := db.Update(server).Run(); err != nil {
+				return fmt.Errorf("failed to update the SNMP server: %w", err)
 			}
 		}
 

@@ -31,35 +31,33 @@ func registerAEAD(db *gorm.DB, aead cipher.AEAD) {
 // of the string when storing and loading the string from a database.
 type secretText struct{}
 
-func (secretText) Scan(ctx context.Context, field *schema.Field, dst reflect.Value, dbValue any) error {
+func (s secretText) Scan(ctx context.Context, field *schema.Field, dst reflect.Value, dbValue any) error {
 	key, ok := ctx.Value(aeadKey).(cipher.AEAD)
 	if !ok {
 		return errNoAEAD
 	}
 
 	var (
-		cipherText string
-		err        error
+		plainText string
+		aesErr    error
 	)
 
 	switch val := dbValue.(type) {
 	case string:
-		cipherText, err = AESDecrypt(key, val)
+		plainText, aesErr = AESDecrypt(key, val)
 	case []byte:
-		cipherText, err = AESDecrypt(key, string(val))
+		plainText, aesErr = AESDecrypt(key, string(val))
 	default:
 		//nolint:err113 //too specific to have a base error
 		return fmt.Errorf("unsupported type for SecretText: %T", dbValue)
 	}
-	if err != nil {
-		return fmt.Errorf("failed to encrypt secret text: %w", err)
+	if aesErr != nil {
+		return fmt.Errorf("failed to encrypt secret text: %w", aesErr)
 	}
 
-	for dst.Kind() == reflect.Pointer {
-		dst = dst.Elem()
+	if err := field.Set(ctx, dst, plainText); err != nil {
+		return fmt.Errorf("failed to set secret text value: %w", err)
 	}
-
-	dst.FieldByName(field.Name).SetString(cipherText)
 
 	return nil
 }
