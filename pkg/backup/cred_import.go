@@ -17,7 +17,9 @@ func credentialsImport(logger *log.Logger, db database.Access, list []file.Crede
 		return fmt.Errorf("failed to retrieve %s protocol: %w", owner.Appellation(), protErr)
 	}
 
-	for _, src := range list {
+	nameOf := func(src file.Credential) string { return src.Name }
+
+	return certsNotValidYetLast(list, nameOf, func(src file.Credential) error {
 		// Create model with basic info to check existence
 		var credential model.Credential
 
@@ -65,7 +67,7 @@ func credentialsImport(logger *log.Logger, db database.Access, list []file.Crede
 		if dbErr != nil {
 			return fmt.Errorf("failed to create/update credential %q: %w", src.Name, dbErr)
 		}
-	}
 
-	return nil
+		return nil
+	})
 }

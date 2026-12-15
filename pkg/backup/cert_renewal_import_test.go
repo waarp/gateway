@@ -1,0 +1,132 @@
+package backup
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
+	"code.waarp.fr/apps/gateway/gateway/pkg/database"
+	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
+	"code.waarp.fr/apps/gateway/gateway/pkg/model"
+	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
+	"code.waarp.fr/apps/gateway/gateway/pkg/model/types"
+	"code.waarp.fr/apps/gateway/gateway/pkg/utils/testhelpers"
+)
+
+// nextCertificate is a certificate for localhost, signed by itself, whose
+// validity starts in ten days, with its key.
+func nextCertificate(t *testing.T) (certPEM, keyPEM string) {
+	t.Helper()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+
+	const day = 24 * time.Hour
+
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		DNSNames:     []string{"localhost"},
+		NotBefore:    time.Now().Add(10 * day),
+		NotAfter:     time.Now().Add(400 * day),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+	}
+
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	require.NoError(t, err)
+
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
+
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
+		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+}
+
+func renewalServer(t *testing.T) (*model.LocalAgent, *database.DB) {
+	t.Helper()
+
+	db := dbtest.TestDatabase(t)
+	server := &model.LocalAgent{Name: "server", Protocol: testProtocol, Address: types.Addr("localhost", 6666)}
+	require.NoError(t, db.Insert(server).Run())
+
+	return server, db
+}
+
+// An export lists the certificates of an object in the order they were
+// registered: the next one may come before the valid one that allows it. The
+// certificates of an object are judged together, whatever their order.
+func TestImportTheNextCertificateBeforeTheValidOne(t *testing.T) {
+	t.Parallel()
+
+	nextCert, nextKey := nextCertificate(t)
+
+	t.Run("credentials", func(t *testing.T) {
+		t.Parallel()
+
+		server, db := renewalServer(t)
+		list := []file.Credential{
+			{Name: "next", Type: auth.TLSCertificate, Value: nextCert, Value2: nextKey},
+			{Name: "current", Type: auth.TLSCertificate, Value: testhelpers.LocalhostCert, Value2: testhelpers.LocalhostKey},
+		}
+		require.NoError(t, credentialsImport(nolog(t), db, list, server))
+
+		var stored model.Credentials
+		require.NoError(t, db.Select(&stored).Where(server.GetCredCond()).Run())
+		assert.Len(t, stored, 2)
+
+		// Alone, the next one stays refused, with its reason.
+		other, otherDB := renewalServer(t)
+		require.ErrorIs(t, credentialsImport(nolog(t), otherDB, list[:1], other), auth.ErrCertNotValidYet)
+	})
+
+	t.Run("certificates", func(t *testing.T) {
+		t.Parallel()
+
+		server, db := renewalServer(t)
+		list := []file.Certificate{
+			{Name: "next", Certificate: nextCert, PrivateKey: nextKey},
+			{Name: "current", Certificate: testhelpers.LocalhostCert, PrivateKey: testhelpers.LocalhostKey},
+		}
+		require.NoError(t, importCerts(nolog(t), db, list, server))
+
+		var stored model.Credentials
+		require.NoError(t, db.Select(&stored).Where(server.GetCredCond()).Run())
+		assert.Len(t, stored, 2)
+
+		other, otherDB := renewalServer(t)
+		require.ErrorIs(t, importCerts(nolog(t), otherDB, list[:1], other), auth.ErrCertNotValidYet)
+	})
+}
+
+// An entry that names again a certificate of the list replaces it: the next
+// certificate tried again after the others does not come back over it.
+func TestImportACertificateNamedTwice(t *testing.T) {
+	t.Parallel()
+
+	nextCert, nextKey := nextCertificate(t)
+	server, db := renewalServer(t)
+	list := []file.Credential{
+		{Name: "renewed", Type: auth.TLSCertificate, Value: nextCert, Value2: nextKey},
+		{Name: "current", Type: auth.TLSCertificate, Value: testhelpers.LocalhostCert, Value2: testhelpers.LocalhostKey},
+		{
+			Name: "renewed", Type: auth.TLSCertificate,
+			Value: testhelpers.OtherLocalhostCert, Value2: testhelpers.OtherLocalhostKey,
+		},
+	}
+	require.NoError(t, credentialsImport(nolog(t), db, list, server))
+
+	var renewed model.Credential
+	require.NoError(t, db.Get(&renewed, "name=?", "renewed").And(server.GetCredCond()).Run())
+	assert.Equal(t, testhelpers.OtherLocalhostCert, renewed.Value)
+}

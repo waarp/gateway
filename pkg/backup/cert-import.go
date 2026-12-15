@@ -1,7 +1,9 @@
 package backup
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
@@ -11,11 +13,40 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/utils/compatibility"
 )
 
+// certsNotValidYetLast imports the entries of an object in their order, the
+// certificates refused because their validity has not started being tried
+// again after the others: an export lists the next certificate of an object
+// before the valid one that allows it when it was registered first. An entry
+// that a later one of the same name has replaced is not tried again.
+func certsNotValidYetLast[T any](list []T, nameOf func(T) string, importOne func(T) error) error {
+	var notValidYet []T
+
+	for _, src := range list {
+		notValidYet = slices.DeleteFunc(notValidYet, func(earlier T) bool { return nameOf(earlier) == nameOf(src) })
+
+		if err := importOne(src); errors.Is(err, auth.ErrCertNotValidYet) {
+			notValidYet = append(notValidYet, src)
+		} else if err != nil {
+			return err
+		}
+	}
+
+	for _, src := range notValidYet {
+		if err := importOne(src); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // Deprecated: to be replaced by importAuth.
 func importCerts(logger *log.Logger, db database.Access, list []file.Certificate,
 	owner model.CredOwnerTable,
 ) error {
-	for _, src := range list {
+	nameOf := func(src file.Certificate) string { return src.Name }
+
+	return certsNotValidYetLast(list, nameOf, func(src file.Certificate) error {
 		// Create model with basic info to check existence
 		var crypto model.Credential
 
@@ -69,7 +100,7 @@ func importCerts(logger *log.Logger, db database.Access, list []file.Certificate
 		if dbErr != nil {
 			return fmt.Errorf("failed to import certificate %q: %w", crypto.Name, dbErr)
 		}
-	}
 
-	return nil
+		return nil
+	})
 }
