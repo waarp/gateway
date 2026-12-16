@@ -1,6 +1,7 @@
 package means
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -84,8 +85,29 @@ func TestView(t *testing.T) {
 	assert.Equal(t, certinfo.StateWarn, v.expiry(func(key string, _ ...any) string { return key }, v.NotAfter.Add(-24*time.Hour)).State)
 	assert.Equal(t, certinfo.StateKO, v.expiry(func(key string, _ ...any) string { return key }, v.NotAfter.Add(time.Hour)).State)
 
+	// A certificate leads to its sheet on the certificates screen, in its
+	// role; what is no certificate leads nowhere.
+	print := strings.ToLower(strings.ReplaceAll(v.Fingerprint, ":", ""))
+	assert.Equal(t, "/webui/certificates/trusted/"+print, v.sheetURL())
+
+	presented := viewOf(&model.Credential{Type: auth.TLSCertificate, Value: testhelpers.ClientFooCert})
+	assert.Equal(t, "/webui/certificates/presented/"+print, presented.sheetURL())
+
+	link, rest := presented.linked("foo · private key set, not shown")
+	assert.Equal(t, "foo", link, "the subject alone is the link")
+	assert.Equal(t, " · private key set, not shown", rest)
+
+	link, rest = presented.linked("certificate of foo")
+	assert.Equal(t, "certificate of foo", link, "a summary that does not open with the subject is linked whole")
+	assert.Empty(t, rest)
+
+	undated := presented
+	undated.NotAfter = time.Time{}
+	assert.Empty(t, undated.sheetURL(), "the certificates screen lists no certificate without an end date")
+
 	broken := viewOf(&model.Credential{Type: auth.TLSCertificate, Value: "garbage"})
 	assert.Empty(t, broken.Subject)
+	assert.Empty(t, broken.sheetURL())
 	assert.Empty(t, broken.expiry(func(key string, _ ...any) string { return key }, time.Now()).State)
 
 	echo := func(key string, _ ...any) string { return key }
@@ -95,6 +117,7 @@ func TestView(t *testing.T) {
 	pre := viewOf(&model.Credential{Type: pesit.PreConnectionAuth, Value: "GWLOGIN", Value2: "pa55"})
 	assert.Equal(t, "GWLOGIN", pre.Login)
 	assert.True(t, pre.HasPassword)
+	assert.Empty(t, pre.sheetURL())
 	assert.Equal(t, "auth.content.pre_login · auth.content.pre_password", pre.summary(echo))
 	none := viewOf(&model.Credential{Type: pesit.PreConnectionAuth})
 	assert.Equal(t, "auth.content.pre_no_login · auth.content.pre_no_password", none.summary(echo), "both parts are optional")

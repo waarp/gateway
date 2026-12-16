@@ -22,16 +22,11 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/utils/compatibility"
 )
 
-// The role of a certificate tells who renews it.
+// The role of a certificate tells who renews it: the roles of its sheet.
 const (
-	// RolePresented: the gateway presents the certificate and stores its
-	// private key.
-	RolePresented = "presented"
-	// RoleTrusted: the certificate was received from a third party, the
-	// gateway accepts it.
-	RoleTrusted = "trusted"
-	// RoleAuthority: the certificate of a certification authority.
-	RoleAuthority = "authority"
+	RolePresented = certinfo.RolePresented
+	RoleTrusted   = certinfo.RoleTrusted
+	RoleAuthority = certinfo.RoleAuthority
 )
 
 // The kinds of objects that hold a certificate.
@@ -386,7 +381,7 @@ type inventory struct {
 
 func (i *inventory) add(role, pemText string, use *Use) {
 	chain := certinfo.Chain(pemText)
-	if len(chain) == 0 || chain[0].NotAfter.IsZero() {
+	if len(chain) == 0 || !chain[0].Listed() {
 		return
 	}
 
@@ -482,11 +477,7 @@ func read(db database.ReadAccess, node string) ([]Certificate, error) {
 			continue
 		}
 
-		role := RoleTrusted
-
-		if cred.Type == auth.TLSCertificate {
-			role = RolePresented
-		}
+		role := certinfo.RoleOf(cred.Type)
 
 		if object, presents := cred.presents(); presents && followsTLSOrder(use.Protocol) {
 			use.presented, use.rank = presented[object], ranks[object]

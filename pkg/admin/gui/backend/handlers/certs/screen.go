@@ -26,7 +26,7 @@ const (
 	stylesheet = "/static_v2/certs/certs.css"
 
 	docPage  = "user/webui/certificats"
-	pagePath = "/certificates"
+	pagePath = certinfo.SheetsPath
 
 	// The cookie that keeps the state of the list for the browser session.
 	stateCookie = "webui_certificates_list"

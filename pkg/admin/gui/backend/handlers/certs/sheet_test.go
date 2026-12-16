@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certs"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/types"
@@ -62,6 +63,29 @@ func TestSheetShowsTheCertificateAndItsHolders(t *testing.T) {
 	// The list links each certificate to its sheet.
 	list := fix.get(t, "/webui/certificates", model.PermAll).Body.String()
 	assert.Contains(t, panel(t, list, "soon"), `href="`+sheetOf(t, "presented", fix.shared)+`?`)
+}
+
+// The other screens link a certificate to its sheet by the address its
+// summary gives: the sheet answers there, in each role, and offers the way
+// back to the screen it was opened from.
+func TestSheetAnswersAtTheAddressTheOtherScreensLinkTo(t *testing.T) {
+	fix := newFixture(t)
+
+	all, err := certs.Read(fix.db)
+	require.NoError(t, err)
+	require.NotEmpty(t, all)
+
+	roles := map[string]bool{}
+
+	for i := range all {
+		roles[all[i].Role] = true
+
+		rec := fix.get(t, all[i].Info.SheetURL(all[i].Role)+"?origin=%2Fwebui%2Fpartners%2F1%2Fauth", model.PermAll)
+		require.Equal(t, http.StatusOK, rec.Code, all[i].Subject)
+		assert.Contains(t, rec.Body.String(), `href="/webui/partners/1/auth"`, all[i].Subject)
+	}
+
+	assert.Len(t, roles, 3, "presented, trusted and authority")
 }
 
 // A certificate none of whose holders the user may read is not found, as one

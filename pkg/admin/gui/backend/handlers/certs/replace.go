@@ -263,7 +263,7 @@ func (r *replacement) run(node string) error {
 	visible := Visible(all, r.req.Perms)
 
 	found := slices.IndexFunc(visible, func(c Certificate) bool {
-		return c.Role == r.req.Role && printOf(&c.Info) == r.req.Print
+		return c.Role == r.req.Role && c.Print() == r.req.Print
 	})
 	if found < 0 {
 		return ErrNotFound

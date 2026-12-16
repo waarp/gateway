@@ -84,7 +84,10 @@ func buildDetail(translate gui.Translator, own *Owner, cred *view, now time.Time
 		}
 
 		data.Rows = []kv{
-			{Label: translate("auth.detail.subject"), Value: cred.Subject, Mono: true},
+			{
+				Label: translate("auth.detail.subject"), Value: cred.Subject, Mono: true,
+				URL: liststate.WithOrigin(cred.sheetURL(), own.Origin),
+			},
 			issuer,
 			{
 				Label: translate("auth.detail.validity"),

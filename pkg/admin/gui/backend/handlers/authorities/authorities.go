@@ -220,6 +220,17 @@ func (e *entry) summary(translate gui.Translator) string {
 	}
 }
 
+// sheetURL is the sheet of the certificate of a TLS authority on the
+// "Certificates" screen; nothing for a key, nor for an identity that screen
+// does not list.
+func (e *entry) sheetURL() string {
+	if !e.Readable || e.kind == nil || !e.kind.TLS || !e.info.Listed() {
+		return ""
+	}
+
+	return e.info.SheetURL(certinfo.RoleAuthority)
+}
+
 // validity is the state of the certificate of a TLS authority; nothing for
 // an SSH one (a key does not expire) or an unreadable identity.
 func (e *entry) validity(translate gui.Translator, now time.Time) gui.Status {
@@ -357,6 +368,9 @@ type row struct {
 	URL      string
 	Type     string
 	Identity string
+	// CertURL is the sheet of the certificate of the authority, when it has
+	// one: the identity is then the link to it.
+	CertURL  string
 	Readable bool
 	Validity gui.Status
 	Hosts    string
@@ -530,6 +544,7 @@ func buildList(translate gui.Translator, all []entry, query *listQuery, user rig
 			URL:      withRet(authorityURL(e.authority.ID, ""), carried),
 			Type:     e.typeLabel(translate),
 			Identity: e.summary(translate),
+			CertURL:  liststate.WithOrigin(e.sheetURL(), listURL(carried)),
 			Readable: e.Readable,
 			Validity: e.validity(translate, now),
 			Hosts:    hostsText(translate, e.authority.ValidHosts),
@@ -717,6 +732,7 @@ type detailData struct {
 	TLS          bool
 	Readable     bool
 	Info         certinfo.Info
+	CertURL      string // the sheet of the certificate of a TLS authority
 	Validity     gui.Status
 	Period       string // "from … to …" of a certificate
 	Hosts        []string
@@ -771,6 +787,10 @@ func (h *Handlers) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if data.TLS && item.Readable {
+		// The certificates screen lists the certificate of a TLS authority:
+		// its subject leads to its sheet there.
+		data.CertURL = liststate.WithOrigin(item.sheetURL(), liststate.Origin(r))
+
 		date := translate("auth.date")
 		data.Period = translate("auth.detail.validity_text",
 			"from", item.info.NotBefore.Format(date), "to", item.info.NotAfter.Format(date))

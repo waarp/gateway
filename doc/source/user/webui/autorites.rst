@@ -54,8 +54,9 @@ La liste
    * - Type
      - *TLS* ou *SSH*.
    * - Certificat ou clé
-     - Le sujet du certificat (TLS) ou le type de la clé (SSH) ; *Illisible*
-       quand l'identité enregistrée ne se lit pas.
+     - Le sujet du certificat (TLS), qui mène à sa fiche sur l'écran
+       :ref:`Certificats <user-webui-certificates>`, ou le type de la clé
+       (SSH) ; *Illisible* quand l'identité enregistrée ne se lit pas.
    * - Validité
      - Pour une autorité TLS, l'état de son certificat : *Valide*, *Expire
        le…* à l'approche de l'échéance (voir :ref:`les seuils
@@ -126,8 +127,9 @@ lecture :
    * - Identité publique
      - Pour un certificat : le sujet, l'émetteur, la période de validité avec
        son état et l'empreinte SHA-256 ; pour une clé : son type et son
-       empreinte. *Afficher le certificat* (ou *la clé publique*) déplie la
-       valeur enregistrée, pour la copier.
+       empreinte. Le sujet d'un certificat mène à sa fiche sur l'écran
+       :ref:`Certificats <user-webui-certificates>`. *Afficher le certificat*
+       (ou *la clé publique*) déplie la valeur enregistrée, pour la copier.
    * - Hôtes autorisés
      - Les hôtes que l'autorité est habilitée à certifier, ou *Tous les
        hôtes*, avec la règle de comparaison du type (voir ci-dessous).

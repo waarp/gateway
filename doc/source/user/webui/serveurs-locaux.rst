@@ -259,8 +259,11 @@ sujet et la date d'expiration (*Valide jusqu'au…*, *Expire le…* à
 l'approche de l'échéance, selon :ref:`les seuils
 <user-webui-certificates-thresholds>`, *Expiré le…* en rouge) ; pour une clé, son type et
 son empreinte ; pour un mot de passe ou une clé privée, « défini, non
-affiché ». La page d'un moyen détaille le sujet, l'émetteur, la validité et
-l'empreinte SHA-256 d'un certificat, ou le type et l'empreinte d'une clé, et
+affiché ». Le sujet d'un certificat mène à sa fiche sur l'écran
+:ref:`Certificats <user-webui-certificates>`, qui liste les objets qui
+l'emploient, parmi ceux que l'utilisateur peut consulter. La page d'un moyen
+détaille le sujet, l'émetteur, la validité et l'empreinte SHA-256 d'un
+certificat, ou le type et l'empreinte d'une clé, et
 montre la partie publique (certificat au format PEM, ligne de clé publique)
 qui peut être transmise au partenaire. Un mot de passe ou une clé privée ne
 sont jamais réaffichés, pas même à leur auteur.

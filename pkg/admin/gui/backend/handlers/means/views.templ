@@ -54,7 +54,16 @@ templ NotFoundView(d NotFoundData) {
 // certificate.
 templ content(r row) {
 	if r.Expiry.State != "" {
-		<div class="w-cell-stack">@gui.StatusOf(r.Expiry)<span class="w-cell-sub">{ r.Summary }</span></div>
+		<div class="w-cell-stack">
+			@gui.StatusOf(r.Expiry)
+			<span class="w-cell-sub">
+				if r.CertURL != "" {
+					<a class="w-link" href={ templ.SafeURL(r.CertURL) }>{ r.CertLink }</a>{ r.CertRest }
+				} else {
+					{ r.Summary }
+				}
+			</span>
+		</div>
 	} else {
 		{ r.Summary }
 	}

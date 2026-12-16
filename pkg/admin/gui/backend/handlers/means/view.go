@@ -89,6 +89,29 @@ func (v *view) isCert() bool {
 	return v.Type == auth.TLSCertificate || v.Type == auth.TLSTrustedCertificate
 }
 
+// sheetURL is the sheet of the certificate of a means on the "Certificates"
+// screen, in the role its kind gives it; nothing for the other kinds, nor for
+// a value that screen does not list (one that cannot be read).
+func (v *view) sheetURL() string {
+	role := certinfo.RoleOf(v.Type)
+	if role == "" || !v.Listed() {
+		return ""
+	}
+
+	return v.SheetURL(role)
+}
+
+// linked splits the summary of a certificate at its subject, which opens it:
+// the subject alone is the link to the sheet, what follows it stays plain
+// text. A summary that does not open with the subject is the link as a whole.
+func (v *view) linked(summary string) (link, rest string) {
+	if after, opens := strings.CutPrefix(summary, v.Subject); opens && v.Subject != "" {
+		return v.Subject, after
+	}
+
+	return summary, ""
+}
+
 // expiry is the validity state of a certificate (certinfo); nothing for the
 // other kinds.
 func (v *view) expiry(translate gui.Translator, now time.Time) gui.Status {

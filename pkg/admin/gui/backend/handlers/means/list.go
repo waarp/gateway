@@ -17,6 +17,12 @@ type row struct {
 	Name    string
 	Type    string
 	Summary string
+	// CertLink and CertRest are the summary of a certificate that has a
+	// sheet: its subject, which is the link, then what follows it.
+	CertLink, CertRest string
+	// CertURL is the sheet of the certificate of the means, when it holds
+	// one: the summary leads to it.
+	CertURL string
 	Expiry  gui.Status
 	URL     string
 	Actions []gui.Action
@@ -116,14 +122,19 @@ func buildList(translate gui.Translator, own *Owner, creds []*model.Credential, 
 
 	for i := b.From; i < b.To; i++ {
 		v := &views[i]
+		summary := v.summary(translate)
+		link, rest := v.linked(summary)
 		data.Rows = append(data.Rows, row{
-			ID:      v.ID,
-			Name:    v.Name,
-			Type:    TypeLabel(translate, v.Type),
-			Summary: v.summary(translate),
-			Expiry:  v.expiry(translate, now),
-			URL:     own.Link(own.CredURL(v.ID, "")),
-			Actions: actions(translate, own, v.ID),
+			ID:       v.ID,
+			Name:     v.Name,
+			Type:     TypeLabel(translate, v.Type),
+			Summary:  summary,
+			CertLink: link,
+			CertRest: rest,
+			CertURL:  liststate.WithOrigin(v.sheetURL(), own.Origin),
+			Expiry:   v.expiry(translate, now),
+			URL:      own.Link(own.CredURL(v.ID, "")),
+			Actions:  actions(translate, own, v.ID),
 		})
 	}
 

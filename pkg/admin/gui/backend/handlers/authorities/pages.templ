@@ -94,7 +94,9 @@ templ listRegion(d listData) {
 								<td><a class="w-cell-title w-mono w-nowrap" href={ templ.SafeURL(r.URL) }>{ r.Name }</a></td>
 								<td>{ r.Type }</td>
 								<td>
-									if r.Readable {
+									if r.CertURL != "" {
+										<a class="w-link" href={ templ.SafeURL(r.CertURL) }>{ r.Identity }</a>
+									} else if r.Readable {
 										{ r.Identity }
 									} else {
 										<span class="w-muted">{ r.Identity }</span>
@@ -190,7 +192,13 @@ templ detailView(d detailData) {
 				} else if d.TLS {
 					<dl class="w-deflist">
 						<dt>{ gui.T(ctx, "auth.detail.subject") }</dt>
-						<dd><code class="w-code">{ d.Info.Subject }</code></dd>
+						<dd>
+							if d.CertURL != "" {
+								<a class="w-link" href={ templ.SafeURL(d.CertURL) }><code class="w-code">{ d.Info.Subject }</code></a>
+							} else {
+								<code class="w-code">{ d.Info.Subject }</code>
+							}
+						</dd>
 						<dt>{ gui.T(ctx, "auth.detail.issuer") }</dt>
 						<dd><code class="w-code">{ d.Info.Issuer }</code></dd>
 						<dt>{ gui.T(ctx, "auth.detail.validity") }</dt>

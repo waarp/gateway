@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :feature:`949` Interface Web : dans les onglets *Authentification* et sur la
+  fiche d'une autorité TLS, le sujet d'un certificat mène à sa fiche sur
+  l'écran « Certificats ».
 * :bug:`891` Interface Web : la cellule « Certificats » du tableau de bord dit
   les certificats expirés et ceux qui expirent bientôt quand il y a les deux,
   au lieu de ne nommer que les expirés.

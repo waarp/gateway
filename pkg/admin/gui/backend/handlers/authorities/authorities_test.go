@@ -28,6 +28,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
@@ -338,9 +339,17 @@ func TestList(t *testing.T) {
 
 		assert.Equal(t, 5, rows(body))
 		indexes(t, body, "<tbody>", ">ca-broken<", ">ca-expired<", ">ca-partners<", ">ca-soon<", ">ssh-ca<", "</tbody>")
-		assert.Contains(t, body, `>ca-partners</a></td><td>TLS</td><td>Waarp Test CA</td><td><span class="w-status w-status--ok">Valide jusqu&#39;au`)
-		assert.Contains(t, body, `>ca-soon</a></td><td>TLS</td><td>Soon Expiring CA</td><td><span class="w-status w-status--warn">`)
-		assert.Contains(t, body, `>ca-expired</a></td><td>TLS</td><td>Old CA</td><td><span class="w-status w-status--ko">`)
+		// The subject of a certificate leads to its sheet on the certificates
+		// screen, which offers the way back to the list.
+		info, read := certinfo.Certificate(s.tls.PublicIdentity)
+		require.True(t, read)
+		assert.Contains(t, body, `>ca-partners</a></td><td>TLS</td><td><a class="w-link" href="`+
+			info.SheetURL(certinfo.RoleAuthority)+`?origin=`+url.QueryEscape("/webui/authorities")+
+			`">Waarp Test CA</a></td><td><span class="w-status w-status--ok">Valide jusqu&#39;au`)
+		assert.Contains(t, body, `">Soon Expiring CA</a></td><td><span class="w-status w-status--warn">`)
+		assert.Contains(t, body, `">Old CA</a></td><td><span class="w-status w-status--ko">`)
+		assert.Equal(t, 3, strings.Count(body, `<td><a class="w-link" href="/webui/certificates/authority/`),
+			"the certificates only: neither the key nor the unreadable identity")
 		assert.Contains(t, body, `>ca-broken</a></td><td>TLS</td><td><span class="w-muted">Illisible</span></td>`)
 		assert.Contains(t, body, `>ssh-ca</a></td><td>SSH</td><td>ssh-ed25519</td><td><span class="w-muted">—</span></td><td>sftp.example.org:22</td>`)
 		assert.Contains(t, body, "<td>Tous les hôtes</td>")
@@ -411,6 +420,13 @@ func TestDetail(t *testing.T) {
 		assert.Contains(t, body, "Autorité « ca-partners »")
 		assert.Contains(t, body, "Autorité de certification TLS <code class=\"w-code\">tls_authority</code>")
 		assert.Contains(t, body, `<code class="w-code">Waarp Test CA</code>`)
+
+		// The certificate of the authority leads to its sheet on the
+		// certificates screen, which offers the way back here.
+		info, read := certinfo.Certificate(s.tls.PublicIdentity)
+		require.True(t, read)
+		assert.Contains(t, body, `<a class="w-link" href="`+info.SheetURL(certinfo.RoleAuthority)+`?origin=`+
+			url.QueryEscape(path(s.tls, ""))+`"><code class="w-code">Waarp Test CA</code></a>`)
 		assert.Contains(t, body, "-----BEGIN CERTIFICATE-----", "the certificate in full, folded")
 		assert.Contains(t, body, "Tous les hôtes")
 		assert.Contains(t, body, "Comparés au nom d&#39;hôte du serveur, sans port")

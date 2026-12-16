@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/liststate"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
@@ -199,7 +200,12 @@ func TestServerAuthTab(t *testing.T) {
 		body := s.get(t, permRead, s.path(f.https, "/auth")).Body.String()
 		assert.Contains(t, body, "<td>Certificat TLS et sa clé</td>")
 		assert.Contains(t, body, `<span class="w-status w-status--ok">Valide jusqu&#39;au 29/01/2084</span>`)
-		assert.Contains(t, body, `<span class="w-cell-sub">localhost · clé privée définie, non affichée</span>`)
+		// The certificate leads to its sheet on the certificates screen, which
+		// offers the way back to this tab.
+		info, read := certinfo.Certificate(f.cert.Value)
+		require.True(t, read)
+		assert.Contains(t, body, `<a class="w-link" href="`+info.SheetURL(certinfo.RolePresented)+
+			`?origin=`+url.QueryEscape(s.path(f.https, "/auth"))+`">localhost</a> · clé privée définie, non affichée</span>`)
 		assert.NotContains(t, body, "w-btn--primary", "no coloured action without the write right")
 		assert.NotContains(t, body, "/edit", "no edition without the write right")
 		assert.NotContains(t, body, "/delete", "no deletion without the delete right")
@@ -392,7 +398,6 @@ func TestCredDetail(t *testing.T) {
 		assert.Contains(t, body, "<title>Moyen « cert-localhost » · gw-test · Waarp Gateway</title>")
 		assert.Contains(t, body, "Certificat TLS et sa clé pour le serveur « srv-https-01 »")
 		assert.Contains(t, body, `<dt>État</dt><dd><span class="w-status w-status--ok">Valide jusqu&#39;au 29/01/2084</span></dd>`)
-		assert.Contains(t, body, `<dt>Sujet</dt><dd><code class="w-code">localhost</code></dd>`)
 		assert.Contains(t, body, "<dt>Émetteur</dt><dd>Auto-signé</dd>")
 		assert.Contains(t, body, "<dt>Validité</dt><dd>du 01/01/1970 au 29/01/2084</dd>")
 		assert.Contains(t, body, "<dt>Empreinte SHA-256</dt><dd><code class=\"w-code\">")
@@ -400,6 +405,15 @@ func TestCredDetail(t *testing.T) {
 		assert.Contains(t, body, "Certificat (PEM)")
 		assert.Contains(t, body, "-----BEGIN CERTIFICATE-----")
 		assert.Contains(t, body, `href="`+s.path(f.https, fmt.Sprintf("/auth/%d/edit", f.cert.ID))+`?ret=q%3Dsrv&amp;origin=`)
+
+		// The subject of the certificate leads to its sheet on the
+		// certificates screen.
+		info, read := certinfo.Certificate(f.cert.Value)
+		require.True(t, read)
+		sheet := info.SheetURL(certinfo.RolePresented) + `?origin=` +
+			url.QueryEscape(s.path(f.https, fmt.Sprintf("/auth/%d", f.cert.ID))+"?ret=q%3Dsrv")
+		assert.Contains(t, body, `<dt>Sujet</dt><dd><a class="w-link" href="`+sheet+
+			`"><code class="w-code">localhost</code></a></dd>`)
 		assert.Contains(t, body, `class="w-icon-btn is-danger" href="`+s.path(f.https, fmt.Sprintf("/auth/%d/delete", f.cert.ID))+`?ret=q%3Dsrv&amp;origin=`)
 		assert.Contains(t, body, `<a href="`+s.path(f.https, "")+`?ret=q%3Dsrv">srv-https-01</a></li>`)
 	})

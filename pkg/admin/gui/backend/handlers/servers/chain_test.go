@@ -17,6 +17,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certchain"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certchain/chaintest"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/types"
@@ -182,6 +183,11 @@ func TestCertificateChain(t *testing.T) {
 		assert.Contains(t, body, "Moyen « chaine » ajouté")
 		assert.Contains(t, body, "La racine « Test root » déposée avec la chaîne n&#39;est pas conservée")
 		assert.Contains(t, body, "chaîne de 2 certificats", "the list says the chain")
+
+		leaf, read := certinfo.Certificate(chaintest.PEM(pki.Leaf))
+		require.True(t, read)
+		assert.Contains(t, body, `<a class="w-link" href="`+leaf.SheetURL(certinfo.RolePresented)+`?origin=`,
+			"the sheet of a chain is the one of its first certificate")
 
 		body = s.get(t, permWrite, s.path(srv, fmt.Sprintf("/auth/%d", creds[0].ID))).Body.String()
 		assert.Contains(t, body, "<dt>Chaîne de certification</dt><dd>chaîne de 2 certificats</dd>")

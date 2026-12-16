@@ -72,15 +72,8 @@ func (h *Handlers) Routes(router *mux.Router, guard func(http.Handler) http.Hand
 	router.Path(sheet + replacePath).Methods(http.MethodPost).Handler(guard(http.HandlerFunc(h.ReplaceSubmit)))
 }
 
-// printOf writes the fingerprint of a certificate as its address does.
-func printOf(info *certinfo.Info) string {
-	return strings.ToLower(strings.ReplaceAll(info.Fingerprint, ":", ""))
-}
-
 // sheetURL is the address of the sheet of a certificate.
-func sheetURL(cert *Certificate) string {
-	return common.WebuiURL(pagePath + "/" + cert.Role + "/" + printOf(&cert.Info))
-}
+func sheetURL(cert *Certificate) string { return cert.SheetURL(cert.Role) }
 
 // certificate finds the certificate the address names among those the user
 // may see. One they may not see is not found, as one that does not exist:
@@ -98,7 +91,7 @@ func (h *Handlers) certificate(w http.ResponseWriter, r *http.Request) (*Certifi
 	visible := Visible(all, common.GetUser(r).Permissions)
 
 	for i := range visible {
-		if visible[i].Role == vars[roleVar] && printOf(&visible[i].Info) == vars[printVar] {
+		if visible[i].Role == vars[roleVar] && visible[i].Print() == vars[printVar] {
 			return &visible[i], true
 		}
 	}
