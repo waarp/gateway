@@ -154,6 +154,65 @@ remet en entier. La clé
 privée n'est jamais affichée ni téléchargée.
 
 
+.. _user-webui-certificates-replace:
+
+Remplacer un certificat
+=======================
+
+*Remplacer le certificat*, sur la fiche et dans le menu de sa ligne, remplace
+un certificat sur les objets qui l'emploient, en une fois. L'action est
+proposée à qui peut modifier au moins un de ces objets. Une autorité se
+remplace depuis l'écran *Autorités d'authentification*.
+
+La page procède en deux temps :
+
+1. Déposer le nouveau certificat, avec ses intermédiaires, en un ou plusieurs
+   fichiers PEM ou par copier-coller, puis *Vérifier*. Rien n'est encore
+   enregistré.
+2. Lire ce que la page a relevé, choisir, puis *Valider*.
+
+La page montre alors :
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Bloc
+     - Ce qu'il dit
+   * - Certificat déposé
+     - Son sujet, sa validité, et les contrôles : expiration, début de
+       validité, noms et adresses couverts, échéance, type de clé. Un contrôle
+       *Bloquant* empêche l'enregistrement ; *À vérifier* le laisse à votre
+       appréciation.
+   * - Objets qui emploient ce certificat
+     - Chaque objet qui emploie le certificat, coché d'office, avec la
+       situation qu'y aura le nouveau certificat. Un objet décoché garde
+       l'ancien. Un objet que vous ne pouvez pas modifier, ou qui détient
+       déjà le nouveau certificat, est montré sans case.
+   * - Ancien certificat
+     - Par défaut, le nouveau certificat prend la place de l'ancien. *Garder
+       l'ancien certificat* l'enregistre à côté, sous un nom daté. Quand le
+       nouveau certificat n'est pas encore valide, l'ancien est gardé
+       d'office : il reste présenté jusqu'à la relève.
+   * - Clé privée
+     - Si le nouveau certificat a été émis pour la clé déjà enregistrée, elle
+       est conservée et rien n'est demandé. Sinon, la page demande la clé
+       privée du nouveau certificat. Elle n'est jamais réaffichée.
+
+L'enregistrement est entier ou nul. Quand il ne peut pas se faire, la page
+l'annonce par *Rien n'a été enregistré* et en dit la raison : un contrôle
+bloquant, la clé privée à déposer, aucun objet coché, ou un refus de la
+Gateway sur un objet, dont le motif est alors indiqué sur l'objet. Décochez
+l'objet, ou corrigez, puis validez de nouveau.
+
+Redéposer le même certificat avec d'autres intermédiaires met à jour sa
+chaîne seule.
+
+Les objets AS2 sont montrés sans case : ils lisent leurs certificats au
+démarrage du service. Leur certificat se remplace depuis la fiche de
+l'objet, et prend effet au redémarrage du service.
+
+
 Export
 ======
 

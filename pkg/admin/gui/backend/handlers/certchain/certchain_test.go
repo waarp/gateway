@@ -116,6 +116,13 @@ func TestParse(t *testing.T) {
 	_, err = Parse("not a pem")
 	require.ErrorIs(t, err, ErrNoCertificate)
 
+	certs, err = Parse(strings.Repeat(pemOf(p.leaf), MaxCertificates))
+	require.NoError(t, err)
+	assert.Len(t, certs, MaxCertificates)
+
+	_, err = Parse(strings.Repeat(pemOf(p.leaf), MaxCertificates+1))
+	require.ErrorIs(t, err, ErrTooManyCertificates)
+
 	_, err = Parse("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n")
 	require.Error(t, err, "a block that is not a certificate")
 }

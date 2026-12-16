@@ -51,6 +51,7 @@ const (
 	causeKeyMismatch      = "does not match public key"
 	causeKeyUnreadable    = "failed to parse private key"
 	causeKeyEmpty         = "failed to find any PEM data in key input"
+	causeValidation       = "failed to validate authentication value: "
 )
 
 // Form is the form of a means: its identity (name, kind) and the content of
@@ -304,11 +305,17 @@ func (f *Form) readFile(translate gui.Translator, r *http.Request, cred *model.C
 // in any order) in the order TLS expects: the certificate, then its
 // intermediates; a root given with them is set apart and said. A trusted
 // certificate keeps the certificate alone. A certificate foreign to the
-// chain, or a set without its certificate, is refused on the field. A text
-// that holds no certificate is returned as given: the product says why it
-// refuses it.
+// chain, a set without its certificate, or more certificates than a chain
+// holds, is refused on the field. A text that holds no certificate is
+// returned as given: the product says why it refuses it.
 func (f *Form) assemble(translate gui.Translator, pemText string, field *protoform.Field, leafOnly bool) string {
 	certs, err := certchain.Parse(pemText)
+	if errors.Is(err, certchain.ErrTooManyCertificates) {
+		field.Error = translate("auth.form.error.too_many", "max", certchain.MaxCertificates)
+
+		return pemText
+	}
+
 	if err != nil {
 		return pemText
 	}
@@ -398,8 +405,8 @@ func (f *Form) Refuse(translate gui.Translator, err error) {
 		f.Name.Error = translate("auth.form.error.name_taken")
 	case strings.Contains(msg, "already has a"):
 		f.TypeError = translate("auth.form.error.unique")
-	case strings.Contains(msg, "failed to validate authentication value"):
-		_, reason, _ := strings.Cut(msg, "failed to validate authentication value: ")
+	case strings.Contains(msg, causeValidation):
+		_, reason, _ := strings.Cut(msg, causeValidation)
 		text, onKey := f.explain(translate, reason)
 
 		switch f.Family {
@@ -433,10 +440,23 @@ func (f *Form) Refuse(translate gui.Translator, err error) {
 // product says it. The second value says whether the cause concerns the
 // private key field.
 func (f *Form) explain(translate gui.Translator, reason string) (text string, onKey bool) {
+	return ExplainRefusal(translate, f.chain, reason)
+}
+
+// ExplainRefusal says why the product refuses a certificate and its key, in
+// the words of the user, for any page that records one: chain is what was
+// given, nil when unknown; reason is what the product says, with or without
+// what comes before the cause. The second value says whether the cause
+// concerns the private key.
+func ExplainRefusal(translate gui.Translator, chain *certchain.Chain, reason string) (text string, onKey bool) {
+	if _, cause, found := strings.Cut(reason, causeValidation); found {
+		reason = cause
+	}
+
 	switch {
-	case f.chain != nil && strings.Contains(reason, causeUnknownAuthority):
-		subject, issuer := f.chain.Unknown()
-		if root := f.chain.Root; root != nil && bytes.Equal(f.chain.Last().RawIssuer, root.RawSubject) {
+	case chain != nil && strings.Contains(reason, causeUnknownAuthority):
+		subject, issuer := chain.Unknown()
+		if root := chain.Root; root != nil && bytes.Equal(chain.Last().RawIssuer, root.RawSubject) {
 			return translate("auth.form.error.root_unknown", "root", issuer), false
 		}
 

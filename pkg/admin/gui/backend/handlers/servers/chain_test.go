@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certchain"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certchain/chaintest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
@@ -155,6 +156,13 @@ func TestCertificateChain(t *testing.T) {
 		rec := s.post(t, permWrite, s.path(srv, "/auth/new"), form("etranger", chaintest.PEM(pki.Leaf, pki.Inter, pki.Stranger)))
 		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 		assert.Contains(t, rec.Body.String(), "Le certificat « Stranger » n&#39;appartient pas à cette chaîne")
+	})
+
+	t.Run("more certificates than a chain holds are refused on the field", func(t *testing.T) {
+		many := strings.Repeat(chaintest.PEM(pki.Stranger), certchain.MaxCertificates+1)
+		rec := s.post(t, permWrite, s.path(srv, "/auth/new"), form("trop", many))
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+		assert.Contains(t, rec.Body.String(), "Le dépôt compte plus de 16 certificats")
 	})
 
 	t.Run("pasted in any order with the root: stored in order, the root set apart", func(t *testing.T) {

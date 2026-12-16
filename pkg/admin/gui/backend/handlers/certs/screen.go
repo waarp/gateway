@@ -18,6 +18,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/protoform"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
+	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 )
 
 const (
@@ -354,7 +355,7 @@ func (h *Handlers) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	visible := Visible(all, common.GetUser(r).Permissions)
-	data := buildList(translate, visible, query, h.now())
+	data := buildList(translate, visible, query, h.now(), common.GetUser(r).Permissions)
 	data.NoneVisible = len(visible) == 0 && len(all) > 0
 
 	if fragment {
@@ -393,7 +394,9 @@ func matching(all []Certificate, search liststate.Search, active *filter) []Cert
 
 // buildList computes the page: search and filters, the four groups, the
 // group shown, its sort and its page.
-func buildList(translate gui.Translator, all []Certificate, asked *liststate.Query, now time.Time) listData {
+func buildList(translate gui.Translator, all []Certificate, asked *liststate.Query, now time.Time,
+	perms model.PermsMask,
+) listData {
 	// The filters are checked against the list on a copy of the state asked:
 	// every address of the page is built from that copy.
 	checked := *asked
@@ -463,7 +466,7 @@ func buildList(translate gui.Translator, all []Certificate, asked *liststate.Que
 		}
 
 		data.Groups = append(data.Groups,
-			makeGroup(translate, spec, byState[spec.ID], &groupQuery, spec.ID == shown, now))
+			makeGroup(translate, spec, byState[spec.ID], &groupQuery, spec.ID == shown, now, perms))
 	}
 
 	return data
@@ -486,7 +489,7 @@ func shownState(asked string, byState map[string][]Certificate) string {
 }
 
 func makeGroup(translate gui.Translator, spec stateSpec, certs []Certificate, query *liststate.Query,
-	selected bool, now time.Time,
+	selected bool, now time.Time, perms model.PermsMask,
 ) group {
 	title := translate(stateKeyPrefix+spec.ID, delays()...)
 	sortCerts(translate, certs, query.Sort, query.Dir)
@@ -527,6 +530,14 @@ func makeGroup(translate gui.Translator, spec stateSpec, certs []Certificate, qu
 			{Icon: "eye", Label: translate("certs.action.view"), URL: line.URL},
 			{Icon: "download", Label: translate("certs.action.download"), URL: sheetURL(&certs[bounds.From+i]) + downloadPath},
 		}
+
+		if cert := &certs[bounds.From+i]; replaceable(cert, perms) {
+			line.Actions = append(line.Actions, gui.Action{
+				Icon: "rotate", Label: translate("certs.action.replace"),
+				URL: liststate.WithRet(replaceURL(cert), carried),
+			})
+		}
+
 		result.Rows = append(result.Rows, line)
 	}
 

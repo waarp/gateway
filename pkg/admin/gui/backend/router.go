@@ -185,10 +185,11 @@ func MakeDashboardRouter(router *mux.Router, db *database.DB, logger *log.Logger
 		Handler(withPermissions(permAuthenticated, http.HandlerFunc(handlers.Page)))
 }
 
-// MakeCertificatesRouter registers the "Certificates" screen: its pages, in
-// reading, open with the right to read the servers, the partners or the
-// administration (the authorities), any one of them; what it lists follows
-// each of these rights inside the page.
+// MakeCertificatesRouter registers the "Certificates" screen: its pages open
+// with the right to read the servers, the partners or the administration
+// (the authorities), any one of them; what it lists follows each of these
+// rights inside the page, and the page that replaces a certificate checks
+// itself the right to write each object.
 func MakeCertificatesRouter(router *mux.Router, db *database.DB, logger *log.Logger) {
 	handlers := certs.New(db, logger)
 

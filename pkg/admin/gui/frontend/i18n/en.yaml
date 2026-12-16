@@ -628,6 +628,7 @@ auth:
       invalid: "The content was not accepted: {reason}"
       unrelated: "The certificate “{name}” does not belong to this chain: remove it."
       no_leaf: "Every certificate given signs another one: the certificate itself is missing."
+      too_many: "More than {max} certificates were given: give only the certificate and its intermediates."
       issuer_unknown: "“{subject}” is signed by “{issuer}”, which the gateway does not know. Give the intermediate certificate of “{issuer}” with it, or register “{issuer}” among the authentication authorities if it is the root."
       root_unknown: "The root “{root}” given with the chain is not registered among the authentication authorities: register it first, then give the certificate and its intermediates again."
       key_is_cert: "The content given as the private key is a certificate: give the private key of the certificate, a “PRIVATE KEY” block."
@@ -4036,6 +4037,7 @@ certs:
     view: View the certificate
     download: Download the certificate
     download_chain: Download this chain
+    replace: Replace the certificate
   one_state:
     expired: Expired
     soon: "Expires within {soon} days"
@@ -4120,6 +4122,87 @@ certs:
     chain_end: End of the chain
     life: Lifetime (days)
     left: Left (days)
+  replace:
+    title: "Replace the certificate “{subject}”"
+    check_action: Check
+    check_again: Check again
+    period: "From {from} to {to}"
+    blocked:
+      check: "Nothing can be saved: give another certificate."
+      none: "Nothing can be saved: no object can receive this certificate from here."
+    unsaved:
+      title: Nothing was saved
+      none: Tick one object at least.
+      refused: "The product refuses this certificate on one object at least: the reason is given below."
+    done: "Certificate replaced on {n} objects"
+    done_one: Certificate replaced on 1 object
+    added: "Certificate added on {n} objects"
+    added_one: Certificate added on 1 object
+    kept: "{n} objects keep the old certificate alone."
+    kept_one: 1 object keeps the old certificate alone.
+    deposit:
+      title: New certificate
+      file: Certificate and its intermediates
+      hint: "One or several PEM files, in any order. The private key, if it changes, is given at the next step."
+      paste: Or paste the PEM content
+    new:
+      title: Certificate given
+      validity: Validity
+      other: Give another certificate
+    objects:
+      title: Objects that use this certificate
+    keep:
+      title: Old certificate
+      presented: Keep the old certificate beside the new one
+      trusted: "Keep the old certificate beside the new one, until the partner has switched"
+      hint: "Without this box, the new certificate takes the place of the old one."
+      forced: "The current certificate stays in place: the new one is only valid from {date}."
+      chain_only: The certificate stays the same; only its intermediates are replaced.
+    key:
+      title: Private key
+      same: "This certificate was issued for the key already recorded: the private key is kept."
+      other: "This certificate was issued for a new key: give its private key."
+      file: Private key of the new certificate
+      hint: "A PEM file. The key is never shown again."
+      paste: Or paste the PEM content
+      required: Give the private key of the new certificate.
+    level:
+      ok: Passed
+      info: Note
+      warn: To check
+      block: Blocking
+      refused: Refused
+    check:
+      same_block: This certificate and its intermediates are already the ones recorded.
+      chain_only: "Same certificate: only its intermediates change."
+      expired_ok: The certificate and its intermediates have not expired.
+      expired_block: "The certificate or one of its intermediates has expired, or expires before the certificate is valid."
+      started_ok: The validity has started.
+      started_info: "The validity starts on {date}: the product tells, object by object, whether it accepts it now."
+      started_block: "The certificate or one of its intermediates is not valid yet."
+      names_ok: The names and addresses of the current certificate are covered.
+      names_warn: "Names or addresses no longer covered: {names}."
+      expiry_ok: The end is not nearer than the current one.
+      expiry_warn: "The end is {n} days nearer than the current one."
+      expiry_warn_one: "The end is one day nearer than the current one."
+      key_type_ok: The key type is the same.
+      key_type_warn: "The key type changes: a partner that only knows the old type will no longer connect."
+    line:
+      replaced: Replaced at the saving
+      in_place: Already holds this certificate
+      aside: "Not replaced here: this object reads its certificates when the service starts."
+      no_right: You may not edit this object.
+      presented: Presented from the next connection
+      upcoming: "Presented from {date}"
+      beside: "Recorded beside the other certificates of the object, which stay presented"
+      gap: "The current certificate ends on {end}, before the new one starts on {start}."
+      new_name: "Recorded under the name “{name}”"
+    error:
+      private_key: "The content given holds a private key. Give the certificate alone; the key is given at the next step."
+      unreadable: The content given holds no readable certificate.
+      required: Give the new certificate.
+      list_changed: "The objects that use this certificate have changed. Check the list, then confirm again."
+      forbidden: "One of the objects asked for cannot be edited from here."
   not_found:
     title: Certificate not found
     text: "This certificate does not exist, or no longer, or your rights give access to none of the objects that hold it."

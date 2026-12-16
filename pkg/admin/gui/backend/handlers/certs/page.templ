@@ -6,6 +6,7 @@ import (
 	"code.waarp.fr/lib/gui"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/liststate"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/protoform"
 )
 
 // listView: the certificates screen (Supervision). Presentation only: the
@@ -200,6 +201,9 @@ templ sheetView(d sheetData) {
 			<h1 class="w-page-header__title">{ d.Title }</h1>
 		</div>
 		<div class="w-page-header__actions">
+			if d.ReplaceURL != "" {
+				<a class="w-btn w-btn--primary" href={ templ.SafeURL(d.ReplaceURL) }>{ gui.T(ctx, "certs.action.replace") }</a>
+			}
 			@gui.Actions(gui.ActionsProps{ID: "act-detail", Name: d.Subject, Items: d.Actions, Menu: true})
 		</div>
 	</div>
@@ -338,4 +342,149 @@ templ notFoundView(d notFoundData) {
 		</div>
 	</div>
 	@gui.Empty(gui.EmptyProps{Icon: "lock", Title: d.Text, Action: &gui.Link{Label: d.BackLabel, URL: d.BackURL, Icon: "arrow-left"}})
+}
+
+// replaceView: the page that replaces a certificate, in two times. First the
+// new certificate alone, a public content the page reads; then what the page
+// found, before anything is saved: the checks, the objects to choose among,
+// what becomes of the old certificate, and the private key when the new
+// certificate was issued for another one. The key is never shown again.
+templ replaceView(d *replaceData) {
+	<div class="w-page-header">
+		<div class="w-page-header__text">
+			<h1 class="w-page-header__title">{ d.Title }</h1>
+		</div>
+	</div>
+	if d.Banner != nil {
+		<div class="certs-banner">@gui.Banner(*d.Banner)</div>
+	}
+	<form class="w-form certs-replace" method="post" action={ templ.SafeURL(d.Action) } enctype="multipart/form-data" novalidate>
+		if !d.Read {
+			<div class="w-card">
+				<fieldset class="w-fieldset w-fieldset--wide">
+					<legend class="w-card__title">{ gui.T(ctx, "certs.replace.deposit.title") }</legend>
+					<div class={ "w-field", templ.KV("is-invalid", d.DepositError != "") }>
+						<label class="w-field__label" for={ fieldCertFile }>{ gui.T(ctx, "certs.replace.deposit.file") } <span class="w-field__req" aria-hidden="true">*</span></label>
+						@gui.File(gui.FileProps{ID: fieldCertFile, Name: fieldCertFile, Accept: ".pem,.crt,.cer", Describe: "cert-h", Multiple: true, Needed: true, Paste: fieldCertPem})
+						@protoform.Message("cert-h", d.DepositError, gui.T(ctx, "certs.replace.deposit.hint"))
+					</div>
+					<div class="w-field">
+						<label class="w-field__label" for={ fieldCertPem }>{ gui.T(ctx, "certs.replace.deposit.paste") } <span class="w-field__opt">{ gui.T(ctx, "form.optional") }</span></label>
+						<textarea class="w-textarea w-mono" id={ fieldCertPem } name={ fieldCertPem } rows="6" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+					</div>
+				</fieldset>
+			</div>
+			@gui.FormActions(gui.FormActionsProps{CancelURL: d.CancelURL, Required: true, Title: d.Title, Label: gui.T(ctx, "certs.replace.check_action")})
+		} else {
+			<input type="hidden" name={ fieldChain } value={ d.Chain }/>
+			<div class="w-card">
+				<h2 class="w-card__title">{ gui.T(ctx, "certs.replace.new.title") }</h2>
+				<dl class="w-deflist">
+					<dt>{ gui.T(ctx, "auth.detail.subject") }</dt>
+					<dd><code class="w-code">{ d.NewSubject }</code></dd>
+					<dt>{ gui.T(ctx, "certs.replace.new.validity") }</dt>
+					<dd>{ d.NewPeriod }</dd>
+				</dl>
+				<ul class="certs-checks">
+					for _, c := range d.Checks {
+						<li class="certs-check">
+							@gui.StatusOf(c.Status)
+							<span>{ c.Text }</span>
+						</li>
+					}
+				</ul>
+				<p><a class="w-link" href={ templ.SafeURL(d.Action) }>{ gui.T(ctx, "certs.replace.new.other") }</a></p>
+			</div>
+			<div class="w-card">
+				<fieldset class="w-fieldset w-fieldset--wide">
+					<legend class="w-card__title">{ gui.T(ctx, "certs.replace.objects.title") }</legend>
+					<ul class="certs-objects">
+						for _, line := range d.Lines {
+							<li class="certs-object">
+								<input type="hidden" name={ fieldShown } value={ line.ID }/>
+								if line.Offered {
+									<label class="w-check">
+										<input type="checkbox" name={ fieldUse } value={ line.ID } checked?={ line.Checked } aria-describedby={ "use-" + line.ID }/>
+										<span>{ line.Kind } <strong>{ line.Name }</strong></span>
+									</label>
+								} else {
+									<span class="certs-object__name">{ line.Kind } <strong>{ line.Name }</strong></span>
+								}
+								<span class="certs-object__text" id={ "use-" + line.ID }>{ line.Text }</span>
+								if line.NewName != "" {
+									<span class="certs-object__text">{ line.NewName }</span>
+								}
+								if line.Gap != "" {
+									<span class="certs-gap">
+										@gui.StatusOf(gui.Status{State: "warn", Label: gui.T(ctx, "certs.replace.level.warn"), Strong: true})
+										{ line.Gap }
+									</span>
+								}
+								if line.Refusal != "" {
+									<span class="certs-refusal">
+										@gui.StatusOf(gui.Status{State: "ko", Label: gui.T(ctx, "certs.replace.level.refused"), Strong: true})
+										{ line.Refusal }
+									</span>
+								}
+							</li>
+						}
+					</ul>
+				</fieldset>
+			</div>
+			<div class="w-card">
+				<fieldset class="w-fieldset w-fieldset--wide">
+					<legend class="w-card__title">{ gui.T(ctx, "certs.replace.keep.title") }</legend>
+					if d.KeepText != "" {
+						<p>{ d.KeepText }</p>
+					}
+					if d.KeepOffer {
+						<label class="w-check">
+							<input type="checkbox" name={ fieldKeep } value="1" checked?={ d.Keep }/>
+							if d.Trusted {
+								<span>{ gui.T(ctx, "certs.replace.keep.trusted") }</span>
+							} else {
+								<span>{ gui.T(ctx, "certs.replace.keep.presented") }</span>
+							}
+						</label>
+						<p class="w-field__hint">{ gui.T(ctx, "certs.replace.keep.hint") }</p>
+						<p>
+							<button class="w-btn w-btn--outline-dark w-btn--sm" type="submit" name={ fieldStep } value={ stepCheck }>{ gui.T(ctx, "certs.replace.check_again") }</button>
+						</p>
+					} else if d.KeepText == "" {
+						<p>{ gui.T(ctx, "certs.replace.keep.chain_only") }</p>
+					}
+				</fieldset>
+			</div>
+			if d.KeyText != "" || d.KeyAsked {
+				<div class="w-card">
+					<fieldset class="w-fieldset w-fieldset--wide">
+						<legend class="w-card__title">{ gui.T(ctx, "certs.replace.key.title") }</legend>
+						if d.KeyText != "" {
+							<p>{ d.KeyText }</p>
+						}
+						if d.KeyAsked {
+							<p>{ gui.T(ctx, "certs.replace.key.other") }</p>
+							<div class={ "w-field", templ.KV("is-invalid", d.KeyError != "") }>
+								<label class="w-field__label" for={ fieldKeyFile }>{ gui.T(ctx, "certs.replace.key.file") } <span class="w-field__req" aria-hidden="true">*</span></label>
+								@gui.File(gui.FileProps{ID: fieldKeyFile, Name: fieldKeyFile, Accept: ".pem,.key", Describe: "key-h"})
+								@protoform.Message("key-h", d.KeyError, gui.T(ctx, "certs.replace.key.hint"))
+							</div>
+							<div class="w-field">
+								<label class="w-field__label" for={ fieldKeyPem }>{ gui.T(ctx, "certs.replace.key.paste") } <span class="w-field__opt">{ gui.T(ctx, "form.optional") }</span></label>
+								<textarea class="w-textarea w-mono" id={ fieldKeyPem } name={ fieldKeyPem } rows="6" spellcheck="false" autocomplete="off"></textarea>
+							</div>
+						}
+					</fieldset>
+				</div>
+			}
+			if d.CanSave {
+				@gui.FormActions(gui.FormActionsProps{CancelURL: d.CancelURL, Title: d.Title})
+			} else {
+				<p class="certs-blocked">{ d.Blocked }</p>
+				<div class="w-form__actions">
+					<a class="w-btn w-btn--outline-dark" href={ templ.SafeURL(d.CancelURL) }>{ gui.T(ctx, "action.cancel") }</a>
+				</div>
+			}
+		}
+	</form>
 }

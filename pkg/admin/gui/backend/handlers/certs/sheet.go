@@ -52,17 +52,24 @@ const (
 )
 
 // Routes registers the pages of the screen, each behind the guard: the list,
-// its export, the sheet of a certificate and its download. Every page reads.
+// its export, the sheet of a certificate and its download, which read, and the
+// page that replaces a certificate, which writes.
 func (h *Handlers) Routes(router *mux.Router, guard func(http.Handler) http.Handler) {
 	get := func(path string, handler http.HandlerFunc) {
 		router.Path(path).Methods(http.MethodGet).Handler(guard(handler))
 	}
-	sheet := pagePath + "/{" + roleVar + "}/{" + printVar + ":[0-9a-f]{64}}"
+	// No count in the pattern: the fingerprint is compared whole.
+	sheet := pagePath + "/{" + roleVar + "}/{" + printVar + ":[0-9a-f]+}"
 
 	get(pagePath, h.List)
 	get(exportPath, h.Export)
 	get(sheet, h.Detail)
 	get(sheet+downloadPath, h.Download)
+	get(sheet+replacePath, h.ReplaceForm)
+	// The page that replaces a certificate asks for the right to write one of
+	// its objects at least, then checks it on each object it is asked to
+	// change.
+	router.Path(sheet + replacePath).Methods(http.MethodPost).Handler(guard(http.HandlerFunc(h.ReplaceSubmit)))
 }
 
 // printOf writes the fingerprint of a certificate as its address does.
@@ -187,6 +194,8 @@ type sheetData struct {
 	Uses     []useLine
 	UsesMeta string
 
+	ReplaceURL string // empty when the user may not replace the certificate
+
 	FullSubject  string
 	Names        []string
 	Issuer       string
@@ -237,6 +246,10 @@ func (h *Handlers) Detail(w http.ResponseWriter, r *http.Request) {
 		data.IdentityMeta = issuer + " · " + cert.KeyType
 	}
 
+	if replaceable(cert, common.GetUser(r).Permissions) {
+		data.ReplaceURL = liststate.WithRet(replaceURL(cert), listSpec.Ret(r))
+	}
+
 	if cert.Expires.Before(cert.NotAfter) {
 		data.ChainEnd = translate("certs.sheet.chain_end", "date", cert.Expires.UTC().Format(translate("auth.date")))
 	}
@@ -258,8 +271,10 @@ func (h *Handlers) Detail(w http.ResponseWriter, r *http.Request) {
 	data.Chains = chainsOf(translate, cert, now)
 	data.ChainsMeta = chainsMeta(translate, cert, data.Chains)
 
-	h.shell.Render(w, h.logger, r,
-		h.sheetScreen(translate, data.Title, cert.Subject, listSpec.Ret(r)), sheetView(data))
+	screen := h.sheetScreen(translate, data.Title, cert.Subject, listSpec.Ret(r))
+	screen.Notices = replacedNotice(translate, r.URL.Query())
+
+	h.shell.Render(w, h.logger, r, screen, sheetView(data))
 }
 
 // standingOf words what an object does of the certificate among those it

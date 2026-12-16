@@ -627,6 +627,7 @@ auth:
       invalid: "Le contenu n'a pas été accepté : {reason}"
       unrelated: "Le certificat « {name} » n'appartient pas à cette chaîne : retirez-le."
       no_leaf: "Chaque certificat déposé en signe un autre : le certificat lui-même manque."
+      too_many: "Le dépôt compte plus de {max} certificats : ne déposez que le certificat et ses intermédiaires."
       issuer_unknown: "« {subject} » est signé par « {issuer} », que la passerelle ne connaît pas. Déposez le certificat intermédiaire de « {issuer} » avec lui, ou enregistrez « {issuer} » dans Autorités d'authentification si c'est la racine."
       root_unknown: "La racine « {root} » déposée avec la chaîne n'est pas enregistrée dans Autorités d'authentification : enregistrez-la d'abord, puis déposez de nouveau le certificat et ses intermédiaires."
       key_is_cert: "Le contenu déposé comme clé privée est un certificat : donnez la clé privée du certificat, un bloc « PRIVATE KEY »."
@@ -4039,6 +4040,7 @@ certs:
     view: Voir le certificat
     download: Télécharger le certificat
     download_chain: Télécharger cette chaîne
+    replace: Remplacer le certificat
   one_state:
     expired: Expiré
     soon: "Expire sous {soon} jours"
@@ -4123,6 +4125,87 @@ certs:
     chain_end: Fin de la chaîne
     life: Durée (jours)
     left: Reste (jours)
+  replace:
+    title: "Remplacer le certificat « {subject} »"
+    check_action: Vérifier
+    check_again: Vérifier de nouveau
+    period: "Du {from} au {to}"
+    blocked:
+      check: "Rien ne peut être enregistré : déposez un autre certificat."
+      none: "Rien ne peut être enregistré : aucun objet ne peut recevoir ce certificat d'ici."
+    unsaved:
+      title: "Rien n'a été enregistré"
+      none: Cochez au moins un objet.
+      refused: "Le produit refuse ce certificat sur un objet au moins : le motif est indiqué ci-dessous."
+    done: "Certificat remplacé sur {n} objets"
+    done_one: Certificat remplacé sur 1 objet
+    added: "Certificat ajouté sur {n} objets"
+    added_one: Certificat ajouté sur 1 objet
+    kept: "{n} objets gardent l'ancien certificat seul."
+    kept_one: 1 objet garde l'ancien certificat seul.
+    deposit:
+      title: Nouveau certificat
+      file: Certificat et ses intermédiaires
+      hint: "Un ou plusieurs fichiers PEM, dans n'importe quel ordre. La clé privée, si elle change, se dépose à l'étape suivante."
+      paste: Ou collez le contenu PEM
+    new:
+      title: Certificat déposé
+      validity: Validité
+      other: Déposer un autre certificat
+    objects:
+      title: Objets qui emploient ce certificat
+    keep:
+      title: Ancien certificat
+      presented: Garder l'ancien certificat à côté du nouveau
+      trusted: "Garder l'ancien certificat à côté du nouveau, tant que le partenaire n'a pas basculé"
+      hint: "Sans cette case, le nouveau certificat prend la place de l'ancien."
+      forced: "Le certificat actuel reste en place : le nouveau n'est valide qu'à partir du {date}."
+      chain_only: Le certificat reste le même ; seuls ses intermédiaires sont remplacés.
+    key:
+      title: Clé privée
+      same: "Ce certificat a été émis pour la clé déjà enregistrée : la clé privée est conservée."
+      other: "Ce certificat a été émis pour une nouvelle clé : déposez sa clé privée."
+      file: Clé privée du nouveau certificat
+      hint: "Un fichier PEM. La clé n'est jamais réaffichée."
+      paste: Ou collez le contenu PEM
+      required: Déposez la clé privée du nouveau certificat.
+    level:
+      ok: Conforme
+      info: À savoir
+      warn: À vérifier
+      block: Bloquant
+      refused: Refusé
+    check:
+      same_block: Ce certificat et ses intermédiaires sont déjà ceux qui sont enregistrés.
+      chain_only: "Même certificat : seuls ses intermédiaires changent."
+      expired_ok: Le certificat et ses intermédiaires n'ont pas expiré.
+      expired_block: "Le certificat ou l'un de ses intermédiaires a expiré, ou expire avant que le certificat soit valide."
+      started_ok: La validité a commencé.
+      started_info: "La validité commence le {date} : le produit dit, objet par objet, s'il l'accepte dès maintenant."
+      started_block: "Le certificat ou l'un de ses intermédiaires n'est pas encore valide."
+      names_ok: Les noms et adresses du certificat actuel sont couverts.
+      names_warn: "Noms ou adresses qui ne sont plus couverts : {names}."
+      expiry_ok: L'échéance n'est pas plus proche que l'actuelle.
+      expiry_warn: "L'échéance est plus proche de {n} jours que l'actuelle."
+      expiry_warn_one: "L'échéance est plus proche d'un jour que l'actuelle."
+      key_type_ok: Le type de clé est le même.
+      key_type_warn: "Le type de clé change : un partenaire qui ne connaît que l'ancien type ne pourra plus se connecter."
+    line:
+      replaced: Remplacé à l'enregistrement
+      in_place: Détient déjà ce certificat
+      aside: "Non remplacé ici : cet objet lit ses certificats au démarrage du service."
+      no_right: Vous n'avez pas le droit de modifier cet objet.
+      presented: Présenté dès la prochaine connexion
+      upcoming: "Présenté à partir du {date}"
+      beside: "Enregistré à côté des autres certificats de l'objet, qui restent présentés"
+      gap: "Le certificat actuel expire le {end}, avant le début du nouveau le {start}."
+      new_name: "Enregistré sous le nom « {name} »"
+    error:
+      private_key: "Le contenu déposé contient une clé privée. Déposez le certificat seul ; la clé se dépose à l'étape suivante."
+      unreadable: Le contenu déposé ne contient pas de certificat lisible.
+      required: Déposez le nouveau certificat.
+      list_changed: "Les objets qui emploient ce certificat ont changé. Vérifiez la liste, puis validez de nouveau."
+      forbidden: "Un des objets demandés ne peut pas être modifié d'ici."
   not_found:
     title: Certificat introuvable
     text: "Ce certificat n'existe pas ou plus, ou vos droits ne donnent accès à aucun des objets qui le portent."

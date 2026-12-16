@@ -129,12 +129,17 @@ func (u *Use) Standing(now time.Time) protoutils.Standing {
 		return protoutils.StandingUnknown
 	}
 
-	side := protoutils.ServerSide
+	return protoutils.Standings(u.presented, now, u.side())[u.rank]
+}
+
+// side is the side of the TLS connection the object presents its
+// certificates on.
+func (u *Use) side() protoutils.Side {
 	if u.Kind == KindRemoteAccount {
-		side = protoutils.ClientSide
+		return protoutils.ClientSide
 	}
 
-	return protoutils.Standings(u.presented, now, side)[u.rank]
+	return protoutils.ServerSide
 }
 
 // ReadRight is the right a user needs to see the object.
@@ -445,12 +450,15 @@ const ownCertificates = `(type=? OR type=?) AND (
 // chain that ends first comes first; the objects of a certificate are sorted
 // by kind, then by name.
 func Read(db *database.DB) ([]Certificate, error) {
+	return read(db, db.Config.GatewayName)
+}
+
+// read reads the certificates of a node, in a transaction as well.
+func read(db database.ReadAccess, node string) ([]Certificate, error) {
 	var (
 		creds       database.Slice[*certRow]
 		authorities model.Authorities
 	)
-
-	node := db.Config.GatewayName
 
 	if err := db.Select(&creds).Where(ownCertificates, auth.TLSCertificate, auth.TLSTrustedCertificate,
 		node, node, node, node).Run(); err != nil {

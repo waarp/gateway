@@ -3,6 +3,11 @@
 Historique des versions
 =======================
 
+* :feature:`931` Interface Web : un certificat TLS se remplace depuis sa fiche,
+  en une fois, sur les objets qui l'emploient, après lecture des contrôles ;
+  la clé privée n'est demandée que si elle change (voir :ref:`le guide
+  <user-webui-certificates-replace>`). Les formulaires acceptent au plus 16
+  certificats par dépôt.
 * :feature:`930` L'interface Web gagne l'écran *Certificats* : tous les
   certificats TLS de la Gateway, classés par échéance, avec les objets qui les
   emploient, leur fiche, leur téléchargement et un export CSV (voir :ref:`le

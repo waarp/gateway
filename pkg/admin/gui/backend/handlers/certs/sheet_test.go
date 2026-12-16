@@ -58,7 +58,6 @@ func TestSheetShowsTheCertificateAndItsHolders(t *testing.T) {
 	assert.Contains(t, body, strings.ToUpper(printOf(t, fix.shared)[:2])+":", "the fingerprint, in pairs")
 	assert.Contains(t, body, sheetOf(t, "presented", fix.shared)+"/download", "the public part is one click away")
 	assert.NotContains(t, body, "PRIVATE KEY")
-	assert.NotContains(t, body, `class="w-btn w-btn--primary"`, "replacing comes with its own page")
 
 	// The list links each certificate to its sheet.
 	list := fix.get(t, "/webui/certificates", model.PermAll).Body.String()

@@ -23,3 +23,13 @@
 .certs-chain__download { margin: var(--sp-2) 0 0; }
 .certs-uses { min-width: 640px; }
 .certs-ranks { min-width: 560px; }
+/* The page that replaces a certificate: the checks and the objects are lists without marks, one item per line; what
+   is told of an object stands under its name. */
+.certs-banner { margin-bottom: var(--sp-4); }
+.certs-checks, .certs-objects { list-style: none; margin: var(--sp-3) 0; padding: 0; display: grid; gap: var(--sp-3); }
+.certs-check { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.certs-object { display: grid; gap: var(--sp-1); padding: var(--sp-3); background: var(--app-bg); border: 1px solid var(--g200); border-radius: var(--rs); }
+.certs-object__text { color: var(--ts); }
+/* A status of the kit stays on one line: the sentence that follows it wraps beside it. */
+.certs-gap, .certs-refusal { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.certs-blocked { margin: var(--sp-4) 0; font-weight: 700; }

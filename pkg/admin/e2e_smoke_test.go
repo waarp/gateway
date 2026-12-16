@@ -111,6 +111,8 @@ func e2eScreens() []e2eScreen {
 		{path: "/webui/certificates", tables: 1},
 		// The sheet of the certificate of the HTTPS server.
 		{path: "/webui/certificates/presented/" + e2eFingerprint(testhelpers.LocalhostCert), tables: 2},
+		// The page that replaces it, before anything is given.
+		{path: "/webui/certificates/presented/" + e2eFingerprint(testhelpers.LocalhostCert) + "/replace"},
 		{path: "/webui/servers", tables: 1},
 		{path: "/webui/servers/1"},
 		{path: "/webui/servers/new"},

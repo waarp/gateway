@@ -37,7 +37,15 @@ var (
 	// ErrNoLeaf is returned when every certificate signs another one: the
 	// certificate itself is missing.
 	ErrNoLeaf = errors.New("no end certificate")
+	// ErrTooManyCertificates is returned when the text holds more
+	// certificates than a chain does.
+	ErrTooManyCertificates = errors.New("too many certificates")
 )
+
+// MaxCertificates is how many certificates a text may hold. A chain holds a
+// few; ordering them checks the signature of each one against the others, a
+// cost that must stay bounded whatever is given.
+const MaxCertificates = 16
 
 // UnrelatedError names a certificate that belongs to no chain with the
 // others.
@@ -69,6 +77,10 @@ func Parse(pemText string) ([]*x509.Certificate, error) {
 		cert, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse a certificate: %w", err)
+		}
+
+		if len(certs) == MaxCertificates {
+			return nil, ErrTooManyCertificates
 		}
 
 		certs = append(certs, cert)
