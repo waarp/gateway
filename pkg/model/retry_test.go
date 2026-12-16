@@ -22,9 +22,10 @@ func TestNextRetryDelay(t *testing.T) {
 	assert.Equal(t, int32(30), NextRetryDelay(30, 1))
 	assert.Equal(t, int32(45), NextRetryDelay(30, 1.5))
 	assert.Equal(t, int32(7), NextRetryDelay(5, 1.5), "truncated to the second")
-	assert.Equal(t, int32(0), NextRetryDelay(1, 0.5), "a factor below one may reach zero")
+	assert.Equal(t, int32(1), NextRetryDelay(1, 0.5), "1 is the smallest delay")
 	assert.Equal(t, int32(math.MaxInt32), NextRetryDelay(math.MaxInt32, 2), "capped")
 	assert.Equal(t, int32(math.MaxInt32), NextRetryDelay(1<<30, 4), "capped at the first overflow")
+	assert.Equal(t, int32(math.MaxInt32-10), NextRetryDelay(math.MaxInt32-10, 1), "no rounding errors")
 }
 
 func TestRetryWaits(t *testing.T) {
@@ -35,7 +36,7 @@ func TestRetryWaits(t *testing.T) {
 	assert.Equal(t, []int32{30, 60, 120, 240, 480}, RetryWaits(5, 30, 2))
 	assert.Equal(t, []int32{30, 30, 30}, RetryWaits(3, 30, 0), "no factor stored: constant delay")
 	assert.Equal(t, []int32{30, 45, 67, 100}, RetryWaits(4, 30, 1.5), "truncated at each step")
-	assert.Equal(t, []int32{10, 5, 2, 1, 0}, RetryWaits(5, 10, 0.5), "a factor below one shrinks the waits")
+	assert.Equal(t, []int32{10, 5, 2, 1, 1}, RetryWaits(5, 10, 0.5), "a factor below one shrinks the waits (to a minimum of 1)")
 	assert.Equal(t, []int32{1, 1, 1}, RetryWaits(3, 0, 1), "an empty delay is one second")
 
 	waits := RetryWaits(127, 30, 2)

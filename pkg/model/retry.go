@@ -21,12 +21,18 @@ func FirstRetryDelay(attempts int8, delay int32) int32 {
 // capped at the largest 32-bit value (the pipeline applies it after each
 // failed attempt).
 func NextRetryDelay(delay int32, factor float32) int32 {
-	next := float32(delay) * factor
-	if next > float32(math.MaxInt32) {
-		return math.MaxInt32
-	}
+	next := float64(delay) * float64(factor)
 
-	return int32(next)
+	switch {
+	case math.IsNaN(next):
+		return 0
+	case next >= math.MaxInt32:
+		return math.MaxInt32
+	case next <= 1:
+		return 1
+	default:
+		return int32(next)
+	}
 }
 
 // RetryWaits are the waits before each of the automatic retries of a

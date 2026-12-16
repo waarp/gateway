@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+* :bug:`941` Correction d'une potentielle erreur d'overflow dans le calcul du
+  délai de reprise automatique des transferts.
 * :bug:`939` La commande ``change-aes-passphrase`` pour changer la clé AES de
   chiffrement de la base de données n'échoue désormais plus si une des valeurs
   chiffrées n'est plus valide. Typiquement, cela signifie que la commande
