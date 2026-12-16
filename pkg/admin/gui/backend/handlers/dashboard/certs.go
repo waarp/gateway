@@ -2,13 +2,11 @@ package dashboard
 
 import (
 	"fmt"
-	"sort"
 	"time"
 
-	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certs"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
-	"code.waarp.fr/apps/gateway/gateway/pkg/model/authentication/auth"
 )
 
 // The owners of a certificate, as the strip names them.
@@ -33,107 +31,86 @@ type certSummary struct {
 // certItem is a certificate about to expire, or expired: who holds it and
 // when it ends.
 type certItem struct {
-	Owner    string // ownerServer, ownerPartner, ownerAccount, ownerAuthority
-	Name     string
+	Holders  []certHolder // the objects that hold it, in the order of the inventory
 	NotAfter time.Time
 	Expired  bool
 }
 
-// readCerts reads the certificates of the node: the TLS certificates and
-// trusted certificates of the servers, partners and accounts, and the TLS
-// authorities; each is judged at now by the rule of the sheets.
-func readCerts(db database.ReadAccess, now time.Time) (certSummary, error) {
-	var (
-		creds       model.Credentials
-		authorities model.Authorities
-		sum         certSummary
-	)
+// certHolder is an object that holds a certificate, as the strip names it.
+type certHolder struct {
+	Owner string // ownerServer, ownerPartner, ownerAccount, ownerAuthority
+	Name  string
+	// Right is the right a user needs to read the holder: the strip names it
+	// to those who have it only.
+	Right model.PermsMask
+	// Ends is the end of the chain the holder records with the certificate.
+	Ends time.Time
+}
 
-	if err := db.Select(&creds).Where("type=? OR type=?", auth.TLSCertificate, auth.TLSTrustedCertificate).
-		Run(); err != nil {
-		return sum, fmt.Errorf("failed to read the certificates: %w", err)
+// holderFor is the first holder a user may read among those whose chain ends
+// on the date of the item: another holder may record the same certificate
+// with a chain that lasts. False when they may read none.
+func (i *certItem) holderFor(perms model.PermsMask) (certHolder, bool) {
+	for _, holder := range i.Holders {
+		if perms.HasPermission(holder.Right) && holder.Ends.Equal(i.NotAfter) {
+			return holder, true
+		}
 	}
 
-	if err := db.Select(&authorities).Where("type=?", auth.AuthorityTLS).Run(); err != nil {
-		return sum, fmt.Errorf("failed to read the authorities: %w", err)
+	return certHolder{}, false
+}
+
+// readCerts sums up the certificates of the node, each counted once per role
+// whatever the number of objects that hold it, and judged at now on the end
+// of its chain, by the rule of the sheets. It reads them as the "Certificates" screen does.
+func readCerts(db *database.DB, now time.Time) (certSummary, error) {
+	var sum certSummary
+
+	list, err := certs.Read(db)
+	if err != nil {
+		return sum, fmt.Errorf("failed to list the certificates: %w", err)
 	}
 
-	for _, cred := range creds {
-		owner, name, err := ownerOf(db, cred)
-		if err != nil {
-			return sum, err
+	sum.Total = len(list)
+
+	// The list comes with the nearest expiry first.
+	for i := range list {
+		state := list[i].State(now)
+		if state != certs.StateExpired && state != certs.StateSoon {
+			continue
 		}
 
-		sum.add(now, owner, name, cred.Value)
-	}
+		item := certItem{NotAfter: list[i].Expires}
+		for j := range list[i].Uses {
+			use := &list[i].Uses[j]
+			item.Holders = append(item.Holders,
+				certHolder{Owner: ownerOf(use.Kind), Name: use.Name, Right: use.ReadRight(), Ends: use.Expires})
+		}
 
-	for _, authority := range authorities {
-		sum.add(now, ownerAuthority, authority.Name, authority.PublicIdentity)
-	}
+		if state == certs.StateExpired {
+			sum.Expired++
+			item.Expired = true
+		} else {
+			sum.Expiring++
+		}
 
-	sort.Slice(sum.Items, func(i, j int) bool { return sum.Items[i].NotAfter.Before(sum.Items[j].NotAfter) })
+		sum.Items = append(sum.Items, item)
+	}
 
 	return sum, nil
 }
 
-// add judges a certificate: expired, expiring within the warning, or valid
-// (counted only); a text that is not a certificate is skipped.
-func (s *certSummary) add(now time.Time, owner, name, pemText string) {
-	info, ok := certinfo.Certificate(pemText)
-	if !ok || info.NotAfter.IsZero() {
-		return
-	}
-
-	s.Total++
-
-	item := certItem{Owner: owner, Name: name, NotAfter: info.NotAfter}
-
-	switch {
-	case info.NotAfter.Before(now):
-		s.Expired++
-		item.Expired = true
-	case info.NotAfter.Before(now.Add(certinfo.ExpiryWarning)):
-		s.Expiring++
+// ownerOf names the holder of a certificate as the strip does: both kinds of
+// accounts are accounts.
+func ownerOf(kind string) string {
+	switch kind {
+	case certs.KindServer:
+		return ownerServer
+	case certs.KindPartner:
+		return ownerPartner
+	case certs.KindAuthority:
+		return ownerAuthority
 	default:
-		return
-	}
-
-	s.Items = append(s.Items, item)
-}
-
-// ownerOf names the holder of a credential: a server, a partner or an
-// account (by its login); the credential itself when it has none.
-func ownerOf(db database.ReadAccess, cred *model.Credential) (owner, name string, err error) {
-	switch {
-	case cred.LocalAgentID.Valid:
-		var server model.LocalAgent
-		if getErr := db.Get(&server, "id=?", cred.LocalAgentID.Int64).Run(); getErr != nil {
-			return "", "", fmt.Errorf("failed to read the server of a certificate: %w", getErr)
-		}
-
-		return ownerServer, server.Name, nil
-	case cred.RemoteAgentID.Valid:
-		var partner model.RemoteAgent
-		if getErr := db.Get(&partner, "id=?", cred.RemoteAgentID.Int64).Run(); getErr != nil {
-			return "", "", fmt.Errorf("failed to read the partner of a certificate: %w", getErr)
-		}
-
-		return ownerPartner, partner.Name, nil
-	case cred.LocalAccountID.Valid:
-		var account model.LocalAccount
-		if getErr := db.Get(&account, "id=?", cred.LocalAccountID.Int64).Run(); getErr != nil {
-			return "", "", fmt.Errorf("failed to read the account of a certificate: %w", getErr)
-		}
-
-		return ownerAccount, account.Login, nil
-	case cred.RemoteAccountID.Valid:
-		var account model.RemoteAccount
-		if getErr := db.Get(&account, "id=?", cred.RemoteAccountID.Int64).Run(); getErr != nil {
-			return "", "", fmt.Errorf("failed to read the account of a certificate: %w", getErr)
-		}
-
-		return ownerAccount, account.Login, nil
-	default:
-		return "", cred.Name, nil
+		return ownerAccount
 	}
 }

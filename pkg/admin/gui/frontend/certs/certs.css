@@ -1,0 +1,25 @@
+/* Certificates screen: what the kit does not decide (the tiles on one row, the column widths of the list, the spacing
+   of the list foot). Tokens only. */
+.certs-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--sp-4); }
+.certs-table { min-width: 1000px; }
+.certs-col-subject { width: 20%; }
+.certs-col-role { width: 10%; }
+.certs-col-used { width: 22%; }
+.certs-col-issuer { width: 14%; }
+.certs-col-end { width: 10%; }
+.certs-col-life { width: 7%; }
+.certs-col-left { width: 17%; }
+.certs-col-actions { width: 3.5rem; }
+.certs-pager { margin-top: var(--sp-3); }
+@media (max-width: 900px) {
+  .certs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The sheet: the names a certificate covers, on one line; its tables scroll in their frame on a narrow screen. */
+.certs-names { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+/* A folding section of the sheet takes the rhythm of the stack it stands in. */
+.w-stack > .w-fold { margin-top: 0; }
+.certs-chain + .certs-chain { margin-top: var(--sp-5); }
+.certs-chain__holders { margin: 0 0 var(--sp-2); }
+.certs-chain__download { margin: var(--sp-2) 0 0; }
+.certs-uses { min-width: 640px; }
+.certs-ranks { min-width: 560px; }

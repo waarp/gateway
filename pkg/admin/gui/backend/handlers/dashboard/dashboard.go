@@ -113,9 +113,7 @@ func (h *Handlers) Page(w http.ResponseWriter, r *http.Request) {
 	fresh := r.URL.Query().Get(liststate.DoneParam) != ""
 	// The page is the origin of every link to another screen: each
 	// offers the return to it, each action comes back to it.
-	data := h.makePageData(translate,
-		perms.HasPermission(model.PermTransfersRead), perms.HasPermission(model.PermTransfersWrite), fresh,
-		liststate.Origin(r))
+	data := h.makePageData(translate, perms, fresh, liststate.Origin(r))
 
 	if r.URL.Query().Get(constants.FragmentParam) == bodyFragment {
 		h.shell.RenderFragment(w, h.logger, r, fragment(data))
@@ -175,7 +173,9 @@ type resumeAction struct {
 // right to read the transfers, the page shows the health of the node alone,
 // and reads nothing else (the database cell then says what the last reading
 // left). Every link to another screen carries the origin.
-func (h *Handlers) makePageData(translate gui.Translator, read, write, fresh bool, origin string) pageData {
+func (h *Handlers) makePageData(translate gui.Translator, perms model.PermsMask, fresh bool, origin string,
+) pageData {
+	read, write := perms.HasPermission(model.PermTransfersRead), perms.HasPermission(model.PermTransfersWrite)
 	now := h.now()
 	data := pageData{
 		RefreshedAt:    now.Format(timeLayout),
@@ -202,7 +202,7 @@ func (h *Handlers) makePageData(translate gui.Translator, read, write, fresh boo
 	}
 
 	data.Health = gui.HealthProps{Items: healthCells(translate, &healthInput{
-		node: h.info, now: now, dbType: h.db.Config.Database.Type, last: last, certs: certs,
+		node: h.info, now: now, dbType: h.db.Config.Database.Type, last: last, certs: certs, perms: perms,
 		services: services.Sum(translate, h.shell.Catalog().Has, h.list), monitors: h.monitors, origin: origin,
 	})}
 

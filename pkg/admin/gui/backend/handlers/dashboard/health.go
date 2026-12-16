@@ -12,6 +12,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/liststate"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/services"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/transfers"
+	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 )
 
 // The thresholds of the strip:
@@ -29,7 +30,8 @@ type healthInput struct {
 	dbType   string
 	last     reading // the last reading of the figures: how long it took, since when it fails
 	services services.Summary
-	certs    *certSummary // the certificates of the node; nil when the figures are not read
+	certs    *certSummary    // the certificates of the node; nil when the figures are not read
+	perms    model.PermsMask // the rights of the user: what the certificates cell names and leads to
 	monitors Monitors
 	origin   string // the page, as the origin of the links of the cells
 }
@@ -47,7 +49,7 @@ func healthCells(translate gui.Translator, in *healthInput) []gui.HealthItem {
 		databaseCell(txt, in.dbType, in.last),
 		memoryCell(txt, in.node),
 		networkCell(txt, in.node),
-		certsCell(txt, in.certs),
+		certsCell(txt, in.certs, in.perms),
 		monitorsCell(txt, in.monitors),
 	}
 
@@ -62,10 +64,16 @@ func healthCells(translate gui.Translator, in *healthInput) []gui.HealthItem {
 }
 
 // certsCell counts the certificates of the node about to expire: the
-// expired ones first, then those ending within thirty days, named with their
-// date in the tooltip; "all valid" otherwise.
-func certsCell(txt texts, certs *certSummary) gui.HealthItem {
+// expired ones first, then those ending within thirty days; "all valid"
+// otherwise. The count is the health of the node, shown to all; the tooltip
+// names the holders a user may read, and the cell leads to the certificates
+// screen for those it opens to.
+func certsCell(txt texts, certs *certSummary, perms model.PermsMask) gui.HealthItem {
 	cell := gui.HealthItem{Label: txt.health("certs")}
+
+	if common.CanReadCertificates(perms) {
+		cell.Href = common.WebuiURL("/certificates")
+	}
 
 	if certs == nil || certs.Unread {
 		cell.Value, cell.State, cell.Text = txt.health("unmeasured"), stateOff, txt.health("certs_unread")
@@ -75,8 +83,15 @@ func certsCell(txt texts, certs *certSummary) gui.HealthItem {
 
 	items := make([]string, 0, len(certs.Items))
 	for _, item := range certs.Items {
+		// A certificate is named by the first of its holders the user may
+		// read; it is counted, not named, for a user who may read none.
+		holder, readable := item.holderFor(perms)
+		if !readable {
+			continue
+		}
+
 		_, date := transfers.TimeAndDate(txt.translate, item.NotAfter)
-		owner := txt.health("cert_"+item.Owner, "name", item.Name)
+		owner := txt.health("cert_"+holder.Owner, "name", holder.Name)
 		items = append(items, txt.health("cert_item", "owner", owner, "date", date))
 	}
 

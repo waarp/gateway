@@ -33,6 +33,7 @@ Ce guide décrit l'interface écran par écran.
    tableau-de-bord
    etat-des-services
    suivi-des-transferts
+   certificats
 
 
 Connexion et langue
@@ -163,7 +164,9 @@ sur l'administration ;
 les écrans :doc:`smtp` et :doc:`modeles` requièrent les droits sur les règles,
 comme l'API REST. L'écran :doc:`suivi-des-transferts` requiert les droits sur
 les transferts : lecture pour la liste et la fiche, écriture pour toute
-action.
+action. L'écran :doc:`certificats` s'ouvre avec le droit de lecture sur les
+serveurs, sur les partenaires ou sur l'administration, et ne montre que les
+certificats des objets que l'utilisateur a le droit de lire.
 
 
 Adresses de l'ancienne interface

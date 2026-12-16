@@ -6,8 +6,10 @@ import (
 	"code.waarp.fr/lib/gui"
 	"github.com/gorilla/mux"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/authorities"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certs"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/clients"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/clouds"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/config"
@@ -42,6 +44,7 @@ func MakeRouter(router *mux.Router, db *database.DB, logger *log.Logger) {
 
 	MakeHomeRouter(router, db, logger)
 	MakeDashboardRouter(router, db, logger)
+	MakeCertificatesRouter(router, db, logger)
 	MakeServicesRouter(router, logger)
 	MakeServersRouter(router, db, logger)
 	MakeClientsRouter(router, db, logger)
@@ -180,6 +183,18 @@ func MakeDashboardRouter(router *mux.Router, db *database.DB, logger *log.Logger
 
 	router.Path("/dashboard").Methods(http.MethodGet).
 		Handler(withPermissions(permAuthenticated, http.HandlerFunc(handlers.Page)))
+}
+
+// MakeCertificatesRouter registers the "Certificates" screen: its pages, in
+// reading, open with the right to read the servers, the partners or the
+// administration (the authorities), any one of them; what it lists follows
+// each of these rights inside the page.
+func MakeCertificatesRouter(router *mux.Router, db *database.DB, logger *log.Logger) {
+	handlers := certs.New(db, logger)
+
+	handlers.Routes(router, func(next http.Handler) http.Handler {
+		return withAccess(common.CanReadCertificates, next)
+	})
 }
 
 // MakeServicesRouter registers the "Service status" screen. As the historic

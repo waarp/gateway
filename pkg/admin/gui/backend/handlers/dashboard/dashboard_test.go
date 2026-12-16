@@ -362,17 +362,29 @@ func TestPage(t *testing.T) {
 		// the server certificate ends in ten days, the authority's in years.
 		_, date := transfers.TimeAndDate(func(key string, _ ...any) string { return "02/01/2006" }, s.certEnd)
 		s.now, s.h.last = time.Now(), reading{}
-		body := s.serve(t, write, "fr", "/webui/dashboard").Body.String()
+		// A user who reads the servers: the cell names the server and leads
+		// to the certificates screen.
+		body := s.serve(t, write|model.PermServersRead, "fr", "/webui/dashboard").Body.String()
 		health := part(t, body, "tdb-health")
 
-		assert.Contains(t, health, `<div class="w-health__item w-health__item--warn" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--warn">Expire sous 30 jours</span></div>`)
+		assert.Contains(t, health, `<a class="w-health__item w-health__item--warn" href="/webui/certificates?origin=%2Fwebui%2Fdashboard" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--warn">Expire sous 30 jours</span></a>`)
 
-		// Twenty days on, it has expired.
-		s.now, s.h.last = time.Now().Add(20*24*time.Hour), reading{}
+		// A user who reads the transfers only: the same count, the health of
+		// the node, without the name of a server they may not read, and
+		// without a link to a screen that would refuse them.
 		body = s.serve(t, write, "fr", "/webui/dashboard").Body.String()
 		health = part(t, body, "tdb-health")
 
-		assert.Contains(t, health, `<div class="w-health__item w-health__item--ko" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--ko">1 expiré</span></div>`)
+		assert.Contains(t, health, `<span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span>`)
+		assert.NotContains(t, health, "srv-https")
+		assert.NotContains(t, health, "/webui/certificates")
+
+		// Twenty days on, it has expired.
+		s.now, s.h.last = time.Now().Add(20*24*time.Hour), reading{}
+		body = s.serve(t, write|model.PermServersRead, "fr", "/webui/dashboard").Body.String()
+		health = part(t, body, "tdb-health")
+
+		assert.Contains(t, health, `<a class="w-health__item w-health__item--ko" href="/webui/certificates?origin=%2Fwebui%2Fdashboard" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--ko">1 expiré</span></a>`)
 
 		s.now, s.h.last = at(21, 16, 5), reading{}
 	})
@@ -538,13 +550,22 @@ func TestPage(t *testing.T) {
 	})
 
 	t.Run("Given certificates the base cannot read", func(t *testing.T) {
-		// A credential whose key is not ciphered as the base expects: the
-		// certificates are unread, the other figures stand.
+		const unread = `<span class="w-health__label">Certificats</span> <span class="w-health__value">Non mesuré</span> <span class="w-status w-status--off">Non lus</span>`
+
+		// A credential whose key is not ciphered as the base expects: the cell
+		// reads the certificates, it has no use for their keys.
 		require.NoError(t, s.db.Exec("UPDATE credentials SET value2=? WHERE name=?", "not-a-ciphered-key", "cert-https"))
+		s.h.last = reading{}
+		assert.NotContains(t, s.serve(t, write, "fr", "/webui/dashboard").Body.String(), unread)
+
+		// A table that cannot be read: the certificates are unread, the other
+		// figures stand.
+		require.NoError(t, s.db.Exec("ALTER TABLE auth_authorities RENAME TO auth_authorities_away"))
 		s.h.last = reading{}
 		body := s.serve(t, write, "fr", "/webui/dashboard").Body.String()
 
-		assert.Contains(t, body, `<span class="w-health__label">Certificats</span> <span class="w-health__value">Non mesuré</span> <span class="w-status w-status--off">Non lus</span>`)
+		require.NoError(t, s.db.Exec("ALTER TABLE auth_authorities_away RENAME TO auth_authorities"))
+		assert.Contains(t, body, unread)
 		assert.Contains(t, body, `id="tdb-transfers"`, "the figures of the transfers stand")
 		assert.NotContains(t, body, "Injoignable")
 

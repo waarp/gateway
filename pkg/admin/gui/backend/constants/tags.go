@@ -18,6 +18,7 @@ const (
 	SidebarMenuDashboard     = "dashboard"
 	SidebarMenuStatus        = "status"
 	SidebarMenuTransfers     = "transfers"
+	SidebarMenuCertificates  = "certificates"
 	SidebarMenuSNMP          = "snmp"
 
 	SidebarSectionAdministration = "admin"

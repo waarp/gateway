@@ -8,10 +8,12 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -84,6 +86,19 @@ type e2eScreen struct {
 	refresh string
 }
 
+// e2eFingerprint is the SHA-256 fingerprint of the first certificate of a PEM
+// text, as the address of its sheet writes it.
+func e2eFingerprint(certificate string) string {
+	block, _ := pem.Decode([]byte(certificate))
+	if block == nil {
+		panic("the certificate of the smoke test is not a PEM text")
+	}
+
+	sum := sha256.Sum256(block.Bytes)
+
+	return hex.EncodeToString(sum[:])
+}
+
 func e2eScreens() []e2eScreen {
 	return []e2eScreen{
 		{path: "/webui/home", outside: true},
@@ -93,6 +108,9 @@ func e2eScreens() []e2eScreen {
 		// failed transfer), refreshed on the button.
 		{path: "/webui/dashboard", tables: 2, fragment: "fragment=body", refresh: "#tdb-refresh"},
 		{path: "/webui/services", tables: 3, tabs: 3, fragment: "fragment=state"},
+		{path: "/webui/certificates", tables: 1},
+		// The sheet of the certificate of the HTTPS server.
+		{path: "/webui/certificates/presented/" + e2eFingerprint(testhelpers.LocalhostCert), tables: 2},
 		{path: "/webui/servers", tables: 1},
 		{path: "/webui/servers/1"},
 		{path: "/webui/servers/new"},

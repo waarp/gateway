@@ -1,0 +1,341 @@
+package certs
+
+import (
+	"strconv"
+
+	"code.waarp.fr/lib/gui"
+
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/liststate"
+)
+
+// listView: the certificates screen (Supervision). Presentation only: the
+// handler reads, filters, groups, sorts and pages. The four tiles are tabs
+// that show one table at a time (kit.js); without JavaScript they are links
+// the server answers with ?state=. The search and the filters apply to the
+// four groups, without a page reload: the region of the list is the part
+// "list" of the live list of the kit.
+templ listView(d listData) {
+	if d.Error {
+		@listHeader(d, false)
+		@gui.Banner(gui.BannerProps{Kind: "ko", Title: gui.T(ctx, "certs.error.title"), Text: gui.T(ctx, "certs.error.text"), Action: &gui.Link{Label: gui.T(ctx, "action.retry"), URL: d.RetryURL}})
+	} else if d.NoneVisible {
+		@listHeader(d, false)
+		<div class="certs-empty--rights">
+			@gui.Empty(gui.EmptyProps{Icon: "lock", Title: gui.T(ctx, "certs.empty_rights.title"), Text: gui.T(ctx, "certs.empty_rights.text")})
+		</div>
+	} else if d.Empty {
+		@listHeader(d, false)
+		@gui.Empty(gui.EmptyProps{Icon: "lock", Title: gui.T(ctx, "certs.empty.title"), Text: gui.T(ctx, "certs.empty.text")})
+	} else {
+		<div data-live data-live-period="0">
+			@listHeader(d, true)
+			<form class="w-toolbar" role="search" method="get" action={ templ.SafeURL(d.Action) } data-autosubmit data-live-filter data-live-carry="state sort dir size">
+				for _, h := range liststate.SortedHidden(d.Hidden) {
+					<input type="hidden" name={ h.Name } value={ h.Value }/>
+				}
+				if d.State != "" {
+					<input type="hidden" name="state" value={ d.State }/>
+				}
+				<label class="w-search"><span class="visually-hidden">{ gui.T(ctx, "certs.search") }</span>@gui.Icon("search")<input type="search" name="q" value={ d.Q } placeholder={ gui.T(ctx, "certs.search_placeholder") } title={ gui.T(ctx, "lists.search_hint") } autocomplete="off"/></label>
+				<details class="w-disclose" open?={ d.FiltersOpen }>
+					<summary class="w-btn w-btn--outline-dark w-btn--sm">
+						@gui.Icon("filter")
+						<span id="certs-filters" data-live-part="list">{ gui.T(ctx, "filters.title") + liststate.CountSuffix(d.FiltersCount) }</span>
+					</summary>
+					<div class="w-disclose__panel">
+						@filterBoxes(gui.T(ctx, "certs.filters.role"), d.Roles)
+						@filterBoxes(gui.T(ctx, "certs.filters.kind"), d.Kinds)
+						if len(d.Protocols) > 1 {
+							@filterBoxes(gui.T(ctx, "certs.filters.protocol"), d.Protocols)
+						}
+						if len(d.Issuers) > 1 {
+							@filterBoxes(gui.T(ctx, "certs.filters.issuer"), d.Issuers)
+						}
+						@gui.FiltersFoot(d.ResetURL)
+					</div>
+				</details>
+				<span class="w-toolbar__spacer"></span>
+				<span class="w-toolbar__count" id="certs-count" data-live-part="list" aria-live="polite">{ d.Count }</span>
+			</form>
+			@listRegion(d)
+			<template data-live-error>@gui.Banner(gui.BannerProps{Kind: "ko", Title: gui.T(ctx, "certs.error.title"), Text: gui.T(ctx, "certs.error.text"), Action: &gui.Link{Label: gui.T(ctx, "action.retry"), URL: d.Action}})</template>
+		</div>
+	}
+}
+
+// listHeader: the title of the screen and, beside it when the list is shown,
+// the time of the reading and the export. The live list replaces both: the
+// header stands inside it.
+templ listHeader(d listData, shown bool) {
+	<div class="w-page-header">
+		<div class="w-page-header__text">
+			<h1 class="w-page-header__title">{ gui.T(ctx, "certs.title") }</h1>
+		</div>
+		if shown {
+			<div class="w-page-header__actions">
+				<span class="w-live" id="certs-read" data-live-part="list">{ gui.T(ctx, "certs.read_at", "time", d.ReadAt) }</span>
+				@exportLink(d.ExportURL)
+			</div>
+		}
+	</div>
+}
+
+// listFragment: the parts of the page the live list replaces (?fragment=list).
+templ listFragment(d listData) {
+	<span class="w-live" id="certs-read" data-live-part="list">{ gui.T(ctx, "certs.read_at", "time", d.ReadAt) }</span>
+	@exportLink(d.ExportURL)
+	<span id="certs-filters" data-live-part="list">{ gui.T(ctx, "filters.title") + liststate.CountSuffix(d.FiltersCount) }</span>
+	<span class="w-toolbar__count" id="certs-count" data-live-part="list" aria-live="polite">{ d.Count }</span>
+	@listRegion(d)
+}
+
+// listRegion: the tiles and the tables, read and put in place as the search,
+// the filters, the sort or the page change.
+templ listRegion(d listData) {
+	<div id="certs-list" data-live-part="list" data-live-paged>
+		if d.NoMatch {
+			@gui.Empty(gui.EmptyProps{Icon: "search", Title: d.NoMatchText, Action: &gui.Link{Label: d.NoMatchLink, URL: d.NoMatchURL}})
+		} else {
+			<div class="w-grid certs-tiles" role="tablist" aria-label={ gui.T(ctx, "certs.groups") }>
+				for _, g := range d.Groups {
+					@gui.Tile(g.Tile)
+				}
+			</div>
+			for _, g := range d.Groups {
+				<section class="certs-panel" role="tabpanel" id={ g.ID } aria-labelledby={ "tab-" + g.ID } hidden?={ !g.Selected }>
+					if len(g.Rows) > 0 {
+						<div class="w-table-wrap">
+							<table class="w-table w-table--one-line certs-table">
+								<caption class="visually-hidden">{ g.Caption }</caption>
+								<colgroup><col class="certs-col-subject"/><col class="certs-col-role"/><col class="certs-col-used"/><col class="certs-col-issuer"/><col class="certs-col-end"/><col class="certs-col-life"/><col class="certs-col-left"/><col class="certs-col-actions"/></colgroup>
+								<thead>
+									<tr>
+										@gui.Th(gui.ThProps{Label: gui.T(ctx, "certs.col.subject"), Key: sortSubject, Sort: g.Sort, Dir: g.Dir, Base: g.Base})
+										@gui.Th(gui.ThProps{Label: gui.T(ctx, "certs.col.role"), Key: sortRole, Sort: g.Sort, Dir: g.Dir, Base: g.Base})
+										<th scope="col">{ gui.T(ctx, "certs.col.used") }</th>
+										@gui.Th(gui.ThProps{Label: gui.T(ctx, "certs.col.issuer"), Key: sortIssuer, Sort: g.Sort, Dir: g.Dir, Base: g.Base})
+										@gui.Th(gui.ThProps{Label: gui.T(ctx, "certs.col.end"), Key: sortExpiry, Sort: g.Sort, Dir: g.Dir, Base: g.Base})
+										@gui.Th(gui.ThProps{Label: gui.T(ctx, "certs.col.life"), Key: sortLife, Sort: g.Sort, Dir: g.Dir, Base: g.Base, Num: true})
+										<th scope="col">{ gui.T(ctx, "certs.col.left") }</th>
+										<th scope="col"><span class="visually-hidden">{ gui.T(ctx, "certs.col.actions") }</span></th>
+									</tr>
+								</thead>
+								<tbody>
+									for _, line := range g.Rows {
+										<tr>
+											<td title={ line.Subject }><a class="certs-subject w-link w-mono" href={ templ.SafeURL(line.URL) }>{ line.Subject }</a></td>
+											<td title={ line.RoleHelp }><span class="certs-role" data-role={ line.Role }>{ line.RoleText }</span></td>
+											<td title={ line.Holders }>@holderCell(line)</td>
+											<td title={ line.Issuer }>{ line.Issuer }</td>
+											<td>{ line.End }</td>
+											<td class="w-num" title={ line.LifeHelp }>{ line.Life }</td>
+											<td>@leftCell(line.Left)</td>
+											<td>@gui.Actions(gui.ActionsProps{ID: line.ActID, Name: line.Subject, Items: line.Actions})</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+						if g.Pager != nil {
+							<div class="certs-pager">@gui.Pager(g.Pager.Props(g.PagerHidden, d.Sizes, g.Size))</div>
+						}
+					} else {
+						@gui.Empty(gui.EmptyProps{Title: g.Empty})
+					}
+				</section>
+			}
+		}
+	</div>
+}
+
+// holderCell: the first object that holds the certificate, linked to its
+// sheet, and the count of the others.
+templ holderCell(line row) {
+	<span class="w-muted">{ line.First.Kind }</span>
+	{ " " }
+	<a class="w-link" href={ templ.SafeURL(line.First.URL) }>{ line.First.Name }</a>
+	if line.More > 0 {
+		{ " " }
+		<span class="w-badge w-badge--neutral certs-more">{ "+ " + strconv.Itoa(line.More) }</span>
+	}
+}
+
+// leftCell: the time left, in words; an urgent one carries its state.
+templ leftCell(left gui.Status) {
+	if left.State != "" {
+		@gui.StatusOf(left)
+	} else {
+		{ left.Label }
+	}
+}
+
+templ filterBoxes(legend string, boxes []box) {
+	<fieldset class="w-fieldset w-field w-field--wide">
+		<legend class="w-fieldset__legend">{ legend }</legend>
+		<div class="w-checks">
+			for _, b := range boxes {
+				<label class="w-check"><input type="checkbox" name={ b.Name } value={ b.Value } checked?={ b.Checked }/> <span>{ b.Label }</span></label>
+			}
+		</div>
+	</fieldset>
+}
+
+// exportLink: the export of what the list shows. A link, not a button of the
+// toolbar: the live list takes the submissions of that form for itself. A
+// part of the live list, so that it follows the search and the filters.
+templ exportLink(target string) {
+	<a id="certs-export" data-live-part="list" href={ templ.SafeURL(target) } class="w-btn w-btn--outline-dark w-btn--sm">
+		@gui.Icon("download")
+		{ gui.T(ctx, "certs.export.action") }
+	</a>
+}
+
+// sheetView: the sheet of a certificate, in reading. Two cards describe it,
+// its expiry then what it says of itself; two folding sections follow, each
+// a table on the page: the objects that hold it, and the chains recorded
+// with it, each with the objects that record that one.
+templ sheetView(d sheetData) {
+	<div class="w-page-header">
+		<div class="w-page-header__text">
+			<h1 class="w-page-header__title">{ d.Title }</h1>
+		</div>
+		<div class="w-page-header__actions">
+			@gui.Actions(gui.ActionsProps{ID: "act-detail", Name: d.Subject, Items: d.Actions, Menu: true})
+		</div>
+	</div>
+	<div class="w-stack">
+		<div class="w-card">
+			<h2 class="w-card__title">{ gui.T(ctx, "certs.sheet.expiry") }</h2>
+			<dl class="w-deflist">
+				<dt>{ gui.T(ctx, "certs.export.state") }</dt>
+				<dd>@gui.StatusOf(d.State)</dd>
+				<dt>{ gui.T(ctx, "certs.sheet.from") }</dt>
+				<dd>{ d.From }</dd>
+				<dt>{ gui.T(ctx, "certs.sheet.to") }</dt>
+				<dd>{ d.To }</dd>
+				if d.ChainEnd != "" {
+					<dt>{ gui.T(ctx, "certs.sheet.chain") }</dt>
+					<dd>{ d.ChainEnd }</dd>
+				}
+				<dt>{ gui.T(ctx, "certs.sheet.life") }</dt>
+				<dd>{ d.Life }</dd>
+				<dt>{ gui.T(ctx, "certs.col.role") }</dt>
+				<dd>{ d.RoleText }</dd>
+				<dt>{ gui.T(ctx, "certs.col.used") }</dt>
+				<dd>{ d.Count }</dd>
+			</dl>
+		</div>
+		<details class="w-card w-card--fold" data-key="certs-identity">
+			<summary>@gui.Icon("chevron-right")<span class="w-card__title">{ gui.T(ctx, "certs.sheet.identity") }</span><span class="w-fold__meta">{ d.IdentityMeta }</span></summary>
+			<div class="w-card__body">
+				<dl class="w-deflist">
+					<dt>{ gui.T(ctx, "auth.detail.subject") }</dt>
+					<dd><code class="w-code">{ d.FullSubject }</code></dd>
+					if len(d.Names) > 0 {
+						<dt>{ gui.T(ctx, "certs.sheet.names") }</dt>
+						<dd class="certs-names">
+							for _, name := range d.Names {
+								<code class="w-code">{ name }</code>
+							}
+						</dd>
+					}
+					<dt>{ gui.T(ctx, "auth.detail.issuer") }</dt>
+					<dd>{ d.Issuer }</dd>
+					<dt>{ gui.T(ctx, "certs.sheet.serial") }</dt>
+					<dd><code class="w-code">{ d.Serial }</code></dd>
+					<dt>{ gui.T(ctx, "auth.detail.fingerprint") }</dt>
+					<dd><code class="w-code">{ d.Fingerprint }</code></dd>
+					if d.Key != "" {
+						<dt>{ gui.T(ctx, "certs.sheet.key") }</dt>
+						<dd>{ d.Key }</dd>
+					}
+				</dl>
+			</div>
+		</details>
+		<details class="w-fold" data-key="certs-uses" open>
+			<summary>@gui.Icon("chevron-right")<h2 class="w-fold__title">{ gui.T(ctx, "certs.col.used") }</h2><span class="w-fold__meta">{ d.UsesMeta }</span></summary>
+			<div class="w-table-wrap">
+				<table class="w-table certs-uses">
+					<caption class="visually-hidden">{ gui.T(ctx, "certs.sheet.uses_caption") }</caption>
+					<thead>
+						<tr>
+							<th scope="col">{ gui.T(ctx, "certs.sheet.col.object") }</th>
+							<th scope="col">{ gui.T(ctx, "certs.sheet.col.name") }</th>
+							<th scope="col">{ gui.T(ctx, "certs.filters.protocol") }</th>
+							<th scope="col">{ gui.T(ctx, "certs.sheet.col.use") }</th>
+							<th scope="col">{ gui.T(ctx, "certs.sheet.col.standing") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, u := range d.Uses {
+							<tr class="certs-holder">
+								<td>{ u.Kind }</td>
+								<td><a class="w-link" href={ templ.SafeURL(u.URL) }>{ u.Name }</a></td>
+								if u.Protocol != "" {
+									<td>{ u.Protocol }</td>
+								} else {
+									<td><span aria-hidden="true">—</span></td>
+								}
+								<td class="certs-use">{ u.Use }</td>
+								<td class="certs-standing">
+									if u.Standing != nil {
+										@gui.StatusOf(*u.Standing)
+									} else {
+										<span aria-hidden="true">—</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</details>
+		<details class="w-fold" data-key="certs-chains">
+			<summary>@gui.Icon("chevron-right")<h2 class="w-fold__title">{ gui.T(ctx, "certs.sheet.chain") }</h2><span class="w-fold__meta">{ d.ChainsMeta }</span></summary>
+			for _, c := range d.Chains {
+				<div class="certs-chain">
+					if len(d.Chains) > 1 {
+						<p class="certs-chain__holders">{ gui.T(ctx, "certs.sheet.recorded_by", "holders", c.Holders) }</p>
+					}
+					<div class="w-table-wrap">
+						<table class="w-table certs-ranks">
+							<caption class="visually-hidden">{ gui.T(ctx, "certs.sheet.chain") }</caption>
+							<thead>
+								<tr>
+									<th scope="col">{ gui.T(ctx, "certs.sheet.col.rank") }</th>
+									<th scope="col">{ gui.T(ctx, "auth.detail.subject") }</th>
+									<th scope="col">{ gui.T(ctx, "certs.col.end") }</th>
+									<th scope="col">{ gui.T(ctx, "certs.export.state") }</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, cert := range c.Certs {
+									<tr>
+										<td class="certs-rank">{ cert.Rank }</td>
+										<td class="w-mono">{ cert.Subject }</td>
+										<td>{ cert.End }</td>
+										<td>@gui.StatusOf(cert.State)</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+					if c.Download != "" {
+						<p class="certs-chain__download"><a class="w-link" href={ templ.SafeURL(c.Download) }>{ gui.T(ctx, "certs.action.download_chain") }</a></p>
+					}
+				</div>
+			}
+		</details>
+	</div>
+}
+
+// notFoundView: a certificate that does not exist, or that the user may not
+// see: the same page, with the way back to the list.
+templ notFoundView(d notFoundData) {
+	<div class="w-page-header">
+		<div class="w-page-header__text">
+			<h1 class="w-page-header__title">{ d.Title }</h1>
+		</div>
+	</div>
+	@gui.Empty(gui.EmptyProps{Icon: "lock", Title: d.Text, Action: &gui.Link{Label: d.BackLabel, URL: d.BackURL, Icon: "arrow-left"}})
+}

@@ -5,10 +5,14 @@ package certinfo
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,10 +37,13 @@ const (
 // fingerprint of a key; the public part in full, shareable.
 type Info struct {
 	Subject     string
+	FullSubject string // the whole distinguished name of a certificate
 	Issuer      string
 	SelfSigned  bool
 	Fingerprint string
-	KeyType     string
+	KeyType     string   // of a key; the algorithm and the size of the key of a certificate
+	Names       []string // what a certificate covers: its DNS names, then its addresses
+	Serial      string   // of a certificate, in hex pairs
 	NotBefore   time.Time
 	NotAfter    time.Time
 	Public      string // a certificate PEM, a public key line
@@ -91,12 +98,41 @@ func Of(cert *x509.Certificate) Info {
 
 	return Info{
 		Subject:     SubjectOf(cert),
+		FullSubject: cert.Subject.String(),
 		Issuer:      cert.Issuer.CommonName,
 		SelfSigned:  bytes.Equal(cert.RawIssuer, cert.RawSubject),
 		Fingerprint: colons(sum[:]),
+		KeyType:     keyOf(cert.PublicKey),
+		Names:       namesOf(cert),
+		Serial:      colons(cert.SerialNumber.Bytes()),
 		NotBefore:   cert.NotBefore,
 		NotAfter:    cert.NotAfter,
 		Public:      string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})),
+	}
+}
+
+// namesOf lists what a certificate covers.
+func namesOf(cert *x509.Certificate) []string {
+	names := append([]string(nil), cert.DNSNames...)
+	for _, ip := range cert.IPAddresses {
+		names = append(names, ip.String())
+	}
+
+	return names
+}
+
+// keyOf names the algorithm and the size of a public key; empty for a kind
+// the pages do not name.
+func keyOf(key any) string {
+	switch k := key.(type) {
+	case *rsa.PublicKey:
+		return "RSA " + strconv.Itoa(k.N.BitLen())
+	case *ecdsa.PublicKey:
+		return "ECDSA " + k.Curve.Params().Name
+	case ed25519.PublicKey:
+		return "Ed25519"
+	default:
+		return ""
 	}
 }
 

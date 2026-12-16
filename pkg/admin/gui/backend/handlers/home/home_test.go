@@ -47,7 +47,7 @@ func TestHomePage(t *testing.T) {
 		assert.Contains(t, body, "<title>Accueil · gw-test · Waarp Gateway</title>")
 		assert.Contains(t, body, `<h1 class="w-page-header__title">Accueil</h1>`)
 		assert.Equal(t, 4, strings.Count(body, `<section class="w-card"`), "one card per section")
-		assert.Equal(t, 17, strings.Count(body, `class="w-card w-link-card"`), "one link card per screen")
+		assert.Equal(t, 18, strings.Count(body, `class="w-card w-link-card"`), "one link card per screen")
 		assert.Contains(t, body, `href="/webui/dashboard"`, "the dashboard, first of the monitoring")
 		assert.Contains(t, body, `<span class="w-link-card__text">Services du nœud, transferts du jour et erreurs à traiter</span>`)
 		assert.Contains(t, body, `href="/webui/config"`, "the configuration import and export too")
@@ -75,8 +75,8 @@ func TestHomePage(t *testing.T) {
 		body := serve(t, page, model.PermServersRead, "en", "/webui/home").Body.String()
 		assert.Contains(t, body, "<title>Home · gw-test · Waarp Gateway</title>")
 		assert.Equal(t, 3, strings.Count(body, `<section class="w-card"`), "connections, treatments and monitoring")
-		assert.Equal(t, 5, strings.Count(body, `class="w-card w-link-card"`),
-			"servers, clients, the partner watchers, the dashboard and the service status")
+		assert.Equal(t, 6, strings.Count(body, `class="w-card w-link-card"`),
+			"servers, clients, the partner watchers, the dashboard, the service status and the certificates")
 		assert.Contains(t, body, `<span class="w-link-card__label">Local servers</span>`)
 		assert.Contains(t, body, `<span class="w-link-card__label">Partner watchers</span>`, "the watchers follow the servers right")
 		assert.NotContains(t, body, "Remote partners", "no partners without the partners right")

@@ -19,6 +19,7 @@ nav:
   dashboard: Tableau de bord
   services: État des services
   transfers: Suivi des transferts
+  certificates: Certificats
   administration: Administration
   users: Utilisateurs
   authorities: Autorités d'authentification
@@ -782,6 +783,7 @@ home:
     dashboard: Services du nœud, transferts du jour et erreurs à traiter
     services: État des services, serveurs et clients
     transfers: Transferts en cours et historique
+    certificates: Échéances des certificats et objets qui les emploient
     users: Comptes d'accès et leurs droits
     authorities: Autorités de certification de confiance
     clouds: Stockages distants, origine ou destination
@@ -3943,3 +3945,184 @@ origin:
   overrides: "Retour aux surcharges de configuration"
   config: "Retour à l'import et export"
   credential: "Retour au moyen d'authentification"
+
+certs:
+  title: Certificats
+  groups: Certificats par échéance
+  read_at: "Relevé à {time}"
+  search: "Rechercher un certificat par son sujet, son émetteur ou l'objet qui l'emploie"
+  search_placeholder: "Rechercher un certificat, un émetteur ou un objet"
+  count: "{total} certificats"
+  count_one: 1 certificat
+  count_shown: "{total} certificats · {shown} affichés"
+  count_shown_one: "{total} certificats · 1 affiché"
+  caption: "Certificats, {state}, page {page} sur {pages}, triés par {sort}"
+  pager: "Certificats {from} à {to} sur {total}"
+  days: "{n} j"
+  account_of: "{account} sur {holder}"
+  state:
+    expired: Expirés
+    soon: "Sous {soon} jours"
+    later: "Sous {later} jours"
+    valid: Au-delà
+  tile:
+    sr: "{n} certificats, {state}"
+    sr_one: "1 certificat, {state}"
+    sr_none: "Aucun certificat, {state}"
+    own: "dont {n} présentés par la passerelle"
+    own_one: dont 1 présenté par la passerelle
+    own_none: aucun présenté par la passerelle
+    next: "Prochaine échéance le {date}"
+    nothing: Rien à faire
+    status:
+      expired: Défaut
+      soon: Alerte
+      later: À prévoir
+      valid: Valides
+  empty_group:
+    expired: Aucun certificat expiré
+    soon: "Aucun certificat n'expire sous {soon} jours"
+    later: "Aucun certificat n'expire entre {soon} et {later} jours"
+    valid: "Aucun certificat au-delà de {later} jours"
+  role:
+    presented: Présenté
+    presented_help: "Présenté par la passerelle : sa clé privée est enregistrée"
+    trusted: De confiance
+    trusted_help: "De confiance : reçu d'un tiers, que la passerelle accepte"
+    authority: Autorité
+    authority_help: Autorité de certification
+  kind:
+    server: Serveur
+    local_account: Compte local
+    partner: Partenaire
+    remote_account: Compte distant
+    authority: Autorité
+  left:
+    in: "Dans {n} j"
+    today: Expire aujourd'hui
+    expired: "Expiré depuis {n} j"
+    expired_today: Expiré aujourd'hui
+  col:
+    subject: Certificat
+    role: Rôle
+    used: Utilisé par
+    issuer: Émetteur
+    end: Échéance
+    life: Durée
+    left: Reste
+    actions: Actions
+  sort:
+    expiry: échéance
+    subject: certificat
+    role: rôle
+    issuer: émetteur
+    life: durée de vie
+  filters:
+    role: Rôle
+    kind: Utilisé par
+    protocol: Protocole
+    issuer: Émetteur
+  none:
+    title: "Aucun certificat ne correspond à « {query} »"
+    filters: Aucun certificat ne correspond aux filtres
+  empty:
+    title: Aucun certificat sur cette passerelle
+    text: "Les certificats des serveurs, des partenaires, de leurs comptes et des autorités apparaîtront ici."
+  empty_rights:
+    title: Aucun certificat à afficher
+    text: "Vos droits ne donnent accès à aucun des objets qui portent un certificat."
+  error:
+    title: Les certificats n'ont pas pu être lus.
+    text: "Réessayez ; si l'erreur persiste, le détail est dans le journal de la passerelle."
+  back: Retour à la liste
+  action:
+    view: Voir le certificat
+    download: Télécharger le certificat
+    download_chain: Télécharger cette chaîne
+  one_state:
+    expired: Expiré
+    soon: "Expire sous {soon} jours"
+    later: "Expire sous {later} jours"
+    valid: Valide
+  sheet:
+    title: "Certificat « {subject} »"
+    moment: "02/01/2006 à 15:04 UTC"
+    expiry: Échéance
+    from: Valable du
+    to: "Valable jusqu'au"
+    life: Durée de vie
+    days: "{n} jours"
+    days_one: 1 jour
+    chain: Chaîne de certification
+    chain_end: "Une chaîne enregistrée avec lui finit avant lui, le {date}"
+    holders: "{n} objets"
+    holders_one: 1 objet
+    uses_caption: Objets qui emploient ce certificat
+    col:
+      object: Objet
+      name: Nom
+      use: Emploi
+      standing: Situation
+      rank: Rang
+    standing:
+      presented: Présenté
+      presented_for_lack: Présenté faute de certificat en vigueur
+      alternate:
+        server: Encore présenté pour les noms qu'il est seul à couvrir
+        remote_account: Encore présenté si le partenaire n'accepte que son émetteur
+      of_key: "{standing} (clés {key})"
+      replaced: Remplacé
+      upcoming: "À venir, à partir du {date}"
+      expired: Expiré
+    use:
+      server: Présenté aux partenaires qui se connectent
+      remote_account: Présenté au partenaire à la connexion
+      partner: Attendu du partenaire à la connexion
+      local_account: Attendu du partenaire qui se connecte avec ce compte
+      authority: Vérifie les certificats présentés à la passerelle
+    kinds:
+      server: "{n} serveurs"
+      server_one: 1 serveur
+      local_account: "{n} comptes locaux"
+      local_account_one: 1 compte local
+      partner: "{n} partenaires"
+      partner_one: 1 partenaire
+      remote_account: "{n} comptes distants"
+      remote_account_one: 1 compte distant
+      authority: "{n} autorités"
+      authority_one: 1 autorité
+    state:
+      valid: "Valide, expire dans {n} jours"
+      in: "Expire dans {n} jours"
+      in_one: Expire demain
+      today: "Expire aujourd'hui"
+      expired: "Expiré depuis {n} jours"
+      expired_one: Expiré depuis hier
+      expired_today: "Expiré aujourd'hui"
+    rank:
+      leaf: Certificat
+      intermediate: Intermédiaire
+      root: Racine
+    identity: Identité
+    names: Noms couverts
+    serial: Numéro de série
+    key: Clé
+    chains: "{n} chaînes"
+    chains_one: 1 chaîne
+    certs: "{n} certificats"
+    certs_one: 1 certificat
+    complete: complète
+    self_signed: auto-signé
+    recorded_by: "Enregistrée par : {holders}"
+  export:
+    action: Exporter la liste
+    separator: ";"
+    state: État
+    start: Début
+    end: Fin du certificat
+    chain_end: Fin de la chaîne
+    life: Durée (jours)
+    left: Reste (jours)
+  not_found:
+    title: Certificat introuvable
+    text: "Ce certificat n'existe pas ou plus, ou vos droits ne donnent accès à aucun des objets qui le portent."

@@ -19,6 +19,7 @@ nav:
   dashboard: Dashboard
   services: Service status
   transfers: Transfer monitoring
+  certificates: Certificates
   administration: Administration
   users: Users
   authorities: Authentication authorities
@@ -783,6 +784,7 @@ home:
     dashboard: Node services, today's transfers and errors to handle
     services: State of the services, servers and clients
     transfers: Running and past transfers
+    certificates: Certificate expiries and the objects that use them
     users: Access accounts and their rights
     authorities: Trusted certificate authorities
     clouds: Remote storages, origin or destination
@@ -3940,3 +3942,184 @@ origin:
   overrides: "Back to the configuration overrides"
   config: "Back to the import and export"
   credential: "Back to the authentication means"
+
+certs:
+  title: Certificates
+  groups: Certificates by expiry
+  read_at: "Read at {time}"
+  search: "Search a certificate by its subject, its issuer or the object that uses it"
+  search_placeholder: "Search a certificate, an issuer or an object"
+  count: "{total} certificates"
+  count_one: 1 certificate
+  count_shown: "{total} certificates · {shown} shown"
+  count_shown_one: "{total} certificates · 1 shown"
+  caption: "Certificates, {state}, page {page} of {pages}, sorted by {sort}"
+  pager: "Certificates {from} to {to} of {total}"
+  days: "{n} d"
+  account_of: "{account} on {holder}"
+  state:
+    expired: Expired
+    soon: "Within {soon} days"
+    later: "Within {later} days"
+    valid: Beyond
+  tile:
+    sr: "{n} certificates, {state}"
+    sr_one: "1 certificate, {state}"
+    sr_none: "No certificate, {state}"
+    own: "{n} of them presented by the gateway"
+    own_one: 1 of them presented by the gateway
+    own_none: none presented by the gateway
+    next: "Next expiry on {date}"
+    nothing: Nothing to do
+    status:
+      expired: Failure
+      soon: Warning
+      later: To plan
+      valid: Valid
+  empty_group:
+    expired: No expired certificate
+    soon: "No certificate expires within {soon} days"
+    later: "No certificate expires between {soon} and {later} days"
+    valid: "No certificate beyond {later} days"
+  role:
+    presented: Presented
+    presented_help: "Presented by the gateway: its private key is stored"
+    trusted: Trusted
+    trusted_help: "Trusted: received from a third party, accepted by the gateway"
+    authority: Authority
+    authority_help: Certification authority
+  kind:
+    server: Server
+    local_account: Local account
+    partner: Partner
+    remote_account: Remote account
+    authority: Authority
+  left:
+    in: "In {n} d"
+    today: Expires today
+    expired: "Expired {n} d ago"
+    expired_today: Expired today
+  col:
+    subject: Certificate
+    role: Role
+    used: Used by
+    issuer: Issuer
+    end: Expiry
+    life: Lifetime
+    left: Left
+    actions: Actions
+  sort:
+    expiry: expiry
+    subject: certificate
+    role: role
+    issuer: issuer
+    life: lifetime
+  filters:
+    role: Role
+    kind: Used by
+    protocol: Protocol
+    issuer: Issuer
+  none:
+    title: "No certificate matches “{query}”"
+    filters: No certificate matches the filters
+  empty:
+    title: No certificate on this gateway
+    text: "The certificates of the servers, the partners, their accounts and the authorities will appear here."
+  empty_rights:
+    title: No certificate to show
+    text: "Your rights give access to none of the objects that hold a certificate."
+  error:
+    title: The certificates could not be read.
+    text: "Try again; if the error persists, the detail is in the log of the gateway."
+  back: Back to the list
+  action:
+    view: View the certificate
+    download: Download the certificate
+    download_chain: Download this chain
+  one_state:
+    expired: Expired
+    soon: "Expires within {soon} days"
+    later: "Expires within {later} days"
+    valid: Valid
+  sheet:
+    title: "Certificate “{subject}”"
+    moment: "2006-01-02 15:04 UTC"
+    expiry: Expiry
+    from: Valid from
+    to: Valid until
+    life: Lifetime
+    days: "{n} days"
+    days_one: 1 day
+    chain: Certification chain
+    chain_end: "A chain recorded with it ends before it, on {date}"
+    holders: "{n} objects"
+    holders_one: 1 object
+    uses_caption: Objects that use this certificate
+    col:
+      object: Object
+      name: Name
+      use: Use
+      standing: Standing
+      rank: Rank
+    standing:
+      presented: Presented
+      presented_for_lack: Presented for lack of a certificate in force
+      alternate:
+        server: Still presented for the names it alone covers
+        remote_account: Still presented if the partner accepts its issuer only
+      of_key: "{standing} ({key} keys)"
+      replaced: Replaced
+      upcoming: "Upcoming, from {date}"
+      expired: Expired
+    use:
+      server: Presented to the partners that connect
+      remote_account: Presented to the partner on connection
+      partner: Expected from the partner on connection
+      local_account: Expected from the partner that connects with this account
+      authority: Verifies the certificates presented to the gateway
+    kinds:
+      server: "{n} servers"
+      server_one: 1 server
+      local_account: "{n} local accounts"
+      local_account_one: 1 local account
+      partner: "{n} partners"
+      partner_one: 1 partner
+      remote_account: "{n} remote accounts"
+      remote_account_one: 1 remote account
+      authority: "{n} authorities"
+      authority_one: 1 authority
+    state:
+      valid: "Valid, expires in {n} days"
+      in: "Expires in {n} days"
+      in_one: Expires tomorrow
+      today: Expires today
+      expired: "Expired {n} days ago"
+      expired_one: Expired yesterday
+      expired_today: Expired today
+    rank:
+      leaf: Certificate
+      intermediate: Intermediate
+      root: Root
+    identity: Identity
+    names: Covered names
+    serial: Serial number
+    key: Key
+    chains: "{n} chains"
+    chains_one: 1 chain
+    certs: "{n} certificates"
+    certs_one: 1 certificate
+    complete: complete
+    self_signed: self-signed
+    recorded_by: "Recorded by: {holders}"
+  export:
+    action: Export the list
+    separator: ","
+    state: State
+    start: Start
+    end: End of the certificate
+    chain_end: End of the chain
+    life: Lifetime (days)
+    left: Left (days)
+  not_found:
+    title: Certificate not found
+    text: "This certificate does not exist, or no longer, or your rights give access to none of the objects that hold it."

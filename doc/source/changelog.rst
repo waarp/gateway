@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :feature:`930` L'interface Web gagne l'écran *Certificats* : tous les
+  certificats TLS de la Gateway, classés par échéance, avec les objets qui les
+  emploient, leur fiche, leur téléchargement et un export CSV (voir :ref:`le
+  guide <user-webui-certificates>`).
 * :feature:`935` Un serveur ou un compte distant qui détient plusieurs
   certificats TLS présente celui qui est en vigueur à la connexion, le plus
   récent d'abord : une relève se prépare en ajoutant le certificat suivant

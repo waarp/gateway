@@ -13,11 +13,13 @@ import (
 // right the server requires to read the page, so that the sidebar never
 // leads to a refusal; the server checks that right again on the page.
 type navEntry struct {
-	menu string          // constants.SidebarMenu*
-	icon string          // icon of the kit sprite
-	key  string          // catalogue key of the label
-	path string          // path of the page under the web interface prefix
-	perm model.PermsMask // right required to read the page; zero for any authenticated user
+	menu string // constants.SidebarMenu*
+	icon string // icon of the kit sprite
+	key  string // catalogue key of the label
+	path string // path of the page under the web interface prefix
+	// perm is the right required to read the page; zero for any authenticated
+	// user, or for a page that opens with one of several rights (opens).
+	perm model.PermsMask
 }
 
 // navGroup is a collapsible section of the sidebar.
@@ -53,6 +55,7 @@ func navigation() []navGroup {
 			{constants.SidebarMenuDashboard, "gauge", "nav.dashboard", "/dashboard", 0},
 			{constants.SidebarMenuStatus, "pulse", "nav.services", "/services", 0},
 			{constants.SidebarMenuTransfers, "clock", "nav.transfers", "/transfers", model.PermTransfersRead},
+			{constants.SidebarMenuCertificates, "lock", "nav.certificates", "/certificates", 0},
 		}},
 		{section: constants.SidebarSectionAdministration, key: "nav.administration", entries: []navEntry{
 			{constants.SidebarMenuUsers, "users", "nav.users", "/users", model.PermUsersRead},
@@ -69,6 +72,29 @@ func navigation() []navGroup {
 			{constants.SidebarMenuConfig, "download", "nav.config", "/config", model.PermAdminRead},
 		}},
 	}
+}
+
+// certificateReaders are the rights that open the "Certificates" screen, any
+// one of them: it lists the certificates of the servers, of the partners and
+// of the authorities, and a user who may read none of them would see nothing.
+func certificateReaders() []model.PermsMask {
+	return []model.PermsMask{model.PermServersRead, model.PermPartnersRead, model.PermAdminRead}
+}
+
+// CanReadCertificates tells whether a user may open the "Certificates"
+// screen: the router, the sidebar and the dashboard cell that leads to it
+// ask the same question.
+func CanReadCertificates(perms model.PermsMask) bool {
+	return perms.HasPermission(certificateReaders()...)
+}
+
+// opens tells whether the rights of a user open the page of the entry.
+func (e *navEntry) opens(perms model.PermsMask) bool {
+	if e.menu == constants.SidebarMenuCertificates {
+		return CanReadCertificates(perms)
+	}
+
+	return perms.HasPermission(e.perm)
 }
 
 // ScreenEntry is a screen of the web interface the user may read, as the
@@ -101,7 +127,7 @@ func Screens(perms model.PermsMask) []ScreenSection {
 		section := ScreenSection{Key: group.section, TitleKey: group.key}
 
 		for _, entry := range group.entries {
-			if !perms.HasPermission(entry.perm) {
+			if !entry.opens(perms) {
 				continue
 			}
 
