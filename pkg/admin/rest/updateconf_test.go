@@ -354,3 +354,47 @@ func TestExportconfYAMLFormat(t *testing.T) {
 		`Then the response body should be valid YAML`)
 	require.Len(t, data.Rules, 1, `Then the rule should have been exported`)
 }
+
+// The response of an import says what the import left aside or took with a
+// reservation, simulated or not; without warning it has no body, as before.
+func TestUpdateconfReportsItsWarnings(t *testing.T) {
+	t.Parallel()
+
+	post := func(t *testing.T, dry bool, targets ...string) *httptest.ResponseRecorder {
+		t.Helper()
+
+		req := makeRequest(http.MethodPost, mkBody(t, map[string]any{
+			"locals": []map[string]any{{
+				"name": "server", "protocol": testProto1, "address": "localhost:1",
+				"credentials": []map[string]any{{"type": "password", "value": ""}},
+			}},
+		}), updateconfAPIPath, "")
+
+		for _, target := range targets {
+			req.Header.Add(UpdateconfTargetsHeader, target)
+		}
+
+		if dry {
+			req.Header.Set(UpdateconfDryRunHeader, "true")
+		}
+
+		w := httptest.NewRecorder()
+		updateconf(testhelpers.GetTestLogger(t), dbtest.TestDatabase(t)).ServeHTTP(w, req)
+		require.Equal(t, http.StatusCreated, w.Code)
+
+		return w
+	}
+
+	for _, dry := range []bool{true, false} {
+		w := post(t, dry)
+
+		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+		assert.JSONEq(t, `{"warnings": [{
+			"reason": "empty_password", "target": "servers", "kind": "server", "owner": "server",
+			"message": "Importing server \"server\" with an explicitly empty password. `+
+			`This is a potential security issue and should be avoided if possible."
+		}]}`, w.Body.String())
+	}
+
+	assert.Empty(t, post(t, false, "rules").Body.String())
+}

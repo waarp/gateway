@@ -50,16 +50,24 @@ func init() {
 // The reset parameter states whether the database should be reset before
 // importing. A value of 1 means 'reset', a value of 2 means
 // 'reset with no confirmation prompt', and any other value means 'no reset'.
-func ImportData(db *database.DB, r importFile, targets []string, dry, reset bool) error {
+//
+// It returns the warnings of the imported subsets: the entries the import
+// left aside, and those it took with a reservation.
+func ImportData(db *database.DB, r importFile, targets []string, dry, reset bool) (ConfWarnings, error) {
 	data, warns, err := ParseData(r)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
+	warns = warns.For(targets)
 	logger := logging.NewLogger("import")
 	warns.Log(logger)
 
-	return Import(db, logger, data, targets, dry, reset, false)
+	if impErr := Import(db, logger, data, targets, dry, reset, false); impErr != nil {
+		return nil, impErr
+	}
+
+	return warns, nil
 }
 
 func ParseData(r importFile) (*file.Data, ConfWarnings, error) {
@@ -72,7 +80,7 @@ func ParseData(r importFile) (*file.Data, ConfWarnings, error) {
 		return nil, nil, err
 	}
 
-	return &data, collectWarnings(&data), nil
+	return &data, collectWarnings(&data, time.Now()), nil
 }
 
 //nolint:gocognit,gocyclo,cyclop,funlen //function cannot realistically be split

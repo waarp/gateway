@@ -74,6 +74,22 @@ templ pageView(d pageData) {
 				if !d.Write {
 					@gui.Empty(gui.EmptyProps{Icon: "lock", Title: gui.T(ctx, "config.import.no_write")})
 				} else {
+					if len(d.Import.Warnings) > 0 {
+						<div class="w-banner w-banner--warn cfg-warnings" role="status">
+							@gui.Icon("triangle")
+							<div>
+								<p><strong>{ gui.T(ctx, "config.import.warnings.title") }</strong></p>
+								<ul class="cfg-warnings__list">
+									for _, warning := range d.Import.Warnings {
+										<li>{ warning }</li>
+									}
+								</ul>
+								if d.Import.MoreWarnings != "" {
+									<p class="cfg-warnings__more">{ d.Import.MoreWarnings }</p>
+								}
+							</div>
+						</div>
+					}
 					<div class={ "w-field", templ.KV("is-invalid", d.Import.FileError != "") }>
 						<label class="w-field__label" for="cfg-file">{ gui.T(ctx, "config.import.file") }@protoform.ReqMark(true)</label>
 						@gui.File(gui.FileProps{ID: "cfg-file", Name: "file", Accept: ".json,.yaml,.yml,application/json,application/yaml", Describe: "cfg-file-h"})

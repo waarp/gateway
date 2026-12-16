@@ -46,10 +46,10 @@ remotes:
 	require.NoError(t, err)
 
 	require.Len(t, warnings, 4)
-	assert.Contains(t, warnings[0], `Importing server "test_server" with an explicitly empty password.`)
-	assert.Contains(t, warnings[1], `Importing local account "test_local_account" `+
+	assert.Contains(t, warnings[0].String(), `Importing server "test_server" with an explicitly empty password.`)
+	assert.Contains(t, warnings[1].String(), `Importing local account "test_local_account" `+
 		`on server "test_server" with an explicitly empty password.`)
-	assert.Contains(t, warnings[2], `Importing partner "test_partner" with an explicitly empty password.`)
-	assert.Contains(t, warnings[3], `Importing remote account "test_remote_account" `+
+	assert.Contains(t, warnings[2].String(), `Importing partner "test_partner" with an explicitly empty password.`)
+	assert.Contains(t, warnings[3].String(), `Importing remote account "test_remote_account" `+
 		`on partner "test_partner" with an explicitly empty password.`)
 }

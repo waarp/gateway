@@ -230,3 +230,25 @@ func TestUpdateconfExportError(t *testing.T) {
 	require.Error(t, err, "Then it should return an error")
 	assert.Contains(t, err.Error(), errMsg, "Then the error should contain the server's message")
 }
+
+// The warnings of the import come before its success, one per line.
+func TestUpdateconfImportWarnings(t *testing.T) {
+	file := writeFile(t, "import.json", `{}`)
+
+	w := newTestOutput()
+	command := &UpdateconfImport{}
+
+	testUpdateconfServer(t, func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Type", "application/json")
+		rw.WriteHeader(http.StatusCreated)
+		fmt.Fprint(rw, `{"warnings": [
+			{"reason": "expired_certificate", "message": "The certificate \"old\" has expired: it is not imported"},
+			{"reason": "empty_password", "message": "Importing server \"s\" with an explicitly empty password."}
+		]}`)
+	})
+
+	require.NoError(t, executeCommand(t, w, command, "--source", file))
+	assert.Equal(t, "Warning: The certificate \"old\" has expired: it is not imported\n"+
+		"Warning: Importing server \"s\" with an explicitly empty password.\n"+
+		"The configuration was successfully imported, with 2 warnings.\n", w.String())
+}

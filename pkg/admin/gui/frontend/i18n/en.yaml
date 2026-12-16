@@ -3881,6 +3881,17 @@ config:
     restarted: The services concerned have been restarted.
     refused: The import was refused.
     no_write: The import needs the write right on the administration.
+    warnings:
+      title: "Entries left aside or taken with a reservation"
+      expired_certificate: "{owner}: certificate “{entry}” expired, not imported."
+      empty_password: "{owner}: empty password."
+      more: "And {n} more: the log of the gateway gives them all."
+      more_one: "And 1 more: the log of the gateway gives them all."
+      owner:
+        server: "Server “{owner}”"
+        partner: "Partner “{owner}”"
+        local_account: "Account “{owner}” of the server “{parent}”"
+        remote_account: "Account “{owner}” of the partner “{parent}”"
 # Numbers and sizes, written as the language reads them, for every screen (package handlers/format).
 format:
   thousands: ","

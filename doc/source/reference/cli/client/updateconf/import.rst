@@ -73,3 +73,7 @@ commandes :any:`reference-cmd-waarp-gatewayd-import` et
 .. code-block:: shell
 
    waarp-gateway updateconf import --source 'config.json' --target 'rules' --reset --restart
+
+La commande affiche une ligne ``Warning:`` pour chaque entrée du fichier
+laissée de côté (un certificat TLS expiré) ou prise avec une réserve (un mot de
+passe vide), puis le résultat de l'import avec leur nombre.

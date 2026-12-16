@@ -107,11 +107,18 @@ repassent par les contrôles de la Gateway : un fichier exporté d'une instance
 dont un objet n'est plus valide peut être refusé à l'import.
 
 Le certificat TLS expiré d'un serveur, d'un partenaire ou d'un compte fait
-exception (celui d'une autorité reste refusé) : il n'est pas importé, et le journal
-de la passerelle le nomme avec l'objet qui le portait. Le reste du fichier est
-importé. Ce que l'objet détenait déjà sous ce nom n'est pas modifié. Après un
-import, le journal dit donc si un serveur ou un partenaire a perdu un
-certificat en chemin.
+exception (celui d'une autorité reste refusé) : il n'est pas importé, et le
+reste du fichier l'est. Ce que l'objet détenait déjà sous ce nom n'est pas
+modifié.
+
+Après une simulation comme après un import, la page liste ce que l'import a
+laissé de côté ou pris avec une réserve, avec l'objet concerné : un certificat
+expiré, un mot de passe vide. Un serveur ou un compte qui perd ainsi son seul
+certificat ne peut plus s'authentifier : la liste est à lire avant de
+considérer l'import comme terminé. Le journal de la passerelle porte les mêmes
+lignes ; la page en affiche cent au plus et compte les autres. La liste se
+retrouve un quart d'heure en rechargeant la page, pour l'utilisateur qui a
+lancé l'import.
 
 
 Et par l'API

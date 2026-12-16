@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup"
@@ -77,10 +78,12 @@ func (i *ImportCommand) Execute([]string) error {
 
 	defer func() { _ = db.Stop(context.Background()) }() //nolint:errcheck // cannot handle the error
 
-	return i.Run(db, logger)
+	return i.Run(db, logger, os.Stderr)
 }
 
-func (i *ImportCommand) Run(db *database.DB, logger *log.Logger) error {
+// Run imports the file. It writes on out what the caller must know whatever
+// the verbosity: the warnings of the import, then its success.
+func (i *ImportCommand) Run(db *database.DB, logger *log.Logger, out io.Writer) error {
 	file := os.Stdin
 
 	if i.File != "" {
@@ -121,11 +124,23 @@ func (i *ImportCommand) Run(db *database.DB, logger *log.Logger) error {
 
 	reset := i.Reset || i.ForceReset
 
-	if err := backup.ImportData(db, file, i.Target, i.Dry, reset); err != nil {
+	warnings, err := backup.ImportData(db, file, i.Target, i.Dry, reset)
+	if err != nil {
 		return fmt.Errorf("error at import: %w", err)
 	}
 
-	fmt.Fprintln(os.Stderr, "Import successful.")
+	for _, warning := range warnings {
+		fmt.Fprintln(out, "Warning:", warning)
+	}
+
+	switch len(warnings) {
+	case 0:
+		fmt.Fprintln(out, "Import successful.")
+	case 1:
+		fmt.Fprintln(out, "Import successful, with 1 warning.")
+	default:
+		fmt.Fprintf(out, "Import successful, with %d warnings.\n", len(warnings))
+	}
 
 	return nil
 }

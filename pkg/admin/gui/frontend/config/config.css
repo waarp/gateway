@@ -17,6 +17,10 @@
 .cfg-form:has(#cfg-redact:checked) .cfg-secrets { display: none; }
 .cfg-refused { margin: var(--sp-3) 0; }
 .cfg-reason { margin: var(--sp-2) 0 0; padding: var(--sp-3); border: 1px solid var(--g200); border-radius: var(--rs); background: var(--g50); font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cfg-warnings { margin: 0 0 var(--sp-4); }
+.cfg-warnings__list { margin: var(--sp-2) 0 0; padding-left: var(--sp-4); overflow-wrap: anywhere; }
+.cfg-warnings__list li + li { margin-top: var(--sp-1); }
+.cfg-warnings .cfg-warnings__more { margin-top: var(--sp-2); color: var(--ts); font-size: var(--fs-sm); }
 /* "Import" or "Empty and import": the one that fits the reset, the other hidden (both post the same action; the
    server decides from the reset and its confirmation). */
 .cfg-go-reset { display: none; }

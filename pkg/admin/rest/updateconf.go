@@ -1,8 +1,10 @@
 package rest
 
 import (
+	"encoding/json"
 	"net/http"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/rest/api"
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
@@ -49,12 +51,13 @@ func updateconf(logger *log.Logger, db *database.DB) http.HandlerFunc {
 			return
 		}
 
-		warnings.Log(logger)
-
 		targets := r.Header[UpdateconfTargetsHeader]
 		if len(targets) == 0 {
 			targets = []string{targetAll}
 		}
+
+		warnings = warnings.For(targets)
+		warnings.Log(logger)
 
 		isDry := isHeaderSet(r, UpdateconfDryRunHeader)
 		withReset := isHeaderSet(r, UpdateconfResetHeader)
@@ -65,8 +68,35 @@ func updateconf(logger *log.Logger, db *database.DB) http.HandlerFunc {
 			return
 		}
 
+		// The warnings are the only body of the response: without any, it
+		// stays as it has always been.
+		if len(warnings) == 0 {
+			w.WriteHeader(http.StatusCreated)
+
+			return
+		}
+
+		w.Header().Set("Content-Type", jsonFormat)
 		w.WriteHeader(http.StatusCreated)
+
+		if err := json.NewEncoder(w).Encode(importResult(warnings)); err != nil {
+			logger.Warningf("Failed to send the warnings of the import: %v", err)
+		}
 	}
+}
+
+func importResult(warnings backup.ConfWarnings) api.OutImportResult {
+	result := api.OutImportResult{Warnings: make([]api.OutImportWarning, len(warnings))}
+
+	for i, warning := range warnings {
+		result.Warnings[i] = api.OutImportWarning{
+			Reason: warning.Reason, Target: warning.Target, Kind: warning.Kind,
+			Owner: warning.Owner, Parent: warning.Parent, Entry: warning.Entry,
+			Message: warning.String(),
+		}
+	}
+
+	return result
 }
 
 type exportFile struct {

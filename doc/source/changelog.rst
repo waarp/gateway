@@ -9,6 +9,10 @@ Historique des versions
   avant sa date de début (voir :ref:`le guide <reference-auth-tls-renewal>`).
   À la montée de version, un objet qui détient déjà plusieurs certificats
   valides présente le plus récent, et non plus le premier enregistré.
+* :feature:`943` L'import d'une configuration dit à son appelant ce qu'il a
+  laissé de côté ou pris avec une réserve (certificat expiré, mot de passe
+  vide) : sortie de la commande, réponse REST et page de l'interface Web,
+  simulation comprise.
 * :bug:`935` L'import d'une configuration n'échoue plus sur un certificat TLS
   expiré : celui-ci est laissé de côté et nommé au journal.
 * :bug:`939` La commande ``change-aes-passphrase`` pour changer la clé AES de

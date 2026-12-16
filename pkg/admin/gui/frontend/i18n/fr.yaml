@@ -3884,6 +3884,17 @@ config:
     restarted: Les services concernés ont été redémarrés.
     refused: L'import a été refusé.
     no_write: L'import demande le droit d'écriture sur l'administration.
+    warnings:
+      title: "Entrées laissées de côté ou prises avec une réserve"
+      expired_certificate: "{owner} : certificat « {entry} » expiré, non importé."
+      empty_password: "{owner} : mot de passe vide."
+      more: "Et {n} autres : le journal de la passerelle les donne tous."
+      more_one: "Et 1 autre : le journal de la passerelle les donne tous."
+      owner:
+        server: "Serveur « {owner} »"
+        partner: "Partenaire « {owner} »"
+        local_account: "Compte « {owner} » du serveur « {parent} »"
+        remote_account: "Compte « {owner} » du partenaire « {parent} »"
 # Nombres et tailles, écrits comme la langue les lit, pour tous les écrans (paquet handlers/format).
 format:
   thousands: " "

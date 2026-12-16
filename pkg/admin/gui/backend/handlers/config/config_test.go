@@ -17,7 +17,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
+	"code.waarp.fr/apps/gateway/gateway/pkg/backup"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
@@ -604,4 +606,114 @@ func TestFileName(t *testing.T) {
 	assert.Equal(t, "waarp-gateway-gw-prod-20261024-183005-markers.yaml", fileName("gw-prod", formatYAML, true, now))
 	assert.Equal(t, "waarp-gateway-Passerelle-de-recette-20261024-183005.yaml", fileName("Passerelle de recette !", formatYAML, false, now))
 	assert.Equal(t, "waarp-gateway-gateway-20261024-183005.json", fileName("///", formatJSON, false, now))
+}
+
+// The page that follows an import, simulated or not, lists what the import
+// left aside or took with a reservation: the operator does not read the log
+// to learn it. The list stays in the gateway: the address of the page only
+// carries what finds it again.
+func TestImportShowsItsWarnings(t *testing.T) {
+	t.Parallel()
+
+	file := []byte(`{"remotes": [{"name": "banque", "protocol": "sftp", "address": "localhost:10022",
+		"accounts": [{"login": "prod", "credentials": [{"type": "password", "value": ""}]}]}]}`)
+
+	for _, action := range []string{actionSimulate, actionImport} {
+		s := newSuite(t)
+
+		fields := url.Values{fieldTarget: {"partners"}, fieldAction: {action}}
+		rec := s.upload(t, fields, "conf.json", file)
+		require.NotEmpty(t, redirected(t, rec).Get(reportParam), action)
+
+		location := rec.Header().Get("Location")
+		assert.NotContains(t, location, "banque", "no name of the file in the address")
+
+		page := s.get(t, permWrite, location).Body.String()
+		assert.Contains(t, page, `class="w-banner w-banner--warn cfg-warnings"`, action)
+		assert.Contains(t, page, `<li>Compte « prod » du partenaire « banque » : mot de passe vide.</li>`, action)
+
+		assert.NotContains(t, s.get(t, permRead, location).Body.String(), `cfg-warnings`,
+			"the list is for the one who may import")
+	}
+
+	t.Run("Given an import bounded to a category without warning", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSuite(t)
+		fields := url.Values{fieldTarget: {"rules"}, fieldAction: {actionImport}}
+		assert.Empty(t, redirected(t, s.upload(t, fields, "conf.json", file)).Get(reportParam))
+	})
+
+	t.Run("Given an address written by hand", func(t *testing.T) {
+		t.Parallel()
+
+		s := newSuite(t)
+
+		for _, forged := range []url.Values{
+			{reportParam: {"unknown"}},
+			{"warnings": {`[["empty_password","server","a","",""]]`}},
+		} {
+			forged.Set(doneParam, doneImported)
+			page := s.get(t, permWrite, "/webui/config?"+forged.Encode()).Body.String()
+			assert.NotContains(t, page, `cfg-warnings`, forged)
+		}
+	})
+}
+
+// A report is found again by the one who ran the import, for a time, and by
+// nobody else; the gateway keeps a bounded number of them.
+func TestReports(t *testing.T) {
+	t.Parallel()
+
+	warnings := backup.ConfWarnings{{Reason: backup.WarnEmptyPassword, Kind: backup.OwnerServer, Owner: "srv"}}
+	now := time.Now()
+
+	var kept reports
+
+	token := kept.keep("tester", warnings, now)
+	assert.Len(t, token, 32)
+	assert.Equal(t, warnings, kept.of(token, "tester", now).warnings)
+	assert.Equal(t, warnings, kept.of(token, "tester", now).warnings, "a page loaded again shows it again")
+	assert.Nil(t, kept.of(token, "other", now))
+	assert.Nil(t, kept.of(token, "tester", now.Add(reportLifetime+time.Second)))
+
+	for range maxReports {
+		kept.keep("tester", warnings, now)
+	}
+
+	assert.Nil(t, kept.of(token, "tester", now), "the oldest report makes room")
+	assert.Len(t, kept.byToken, maxReports)
+
+	many := make(backup.ConfWarnings, maxWarnings+7)
+	report := kept.of(kept.keep("tester", many, now), "tester", now)
+	assert.Len(t, report.warnings, maxWarnings)
+	assert.Equal(t, maxWarnings, cap(report.warnings), "the warnings not shown are not kept")
+	assert.Equal(t, 7, report.more)
+
+	kept.keep("tester", warnings, now.Add(reportLifetime+time.Second))
+	assert.Len(t, kept.byToken, 1, "a report that has expired leaves when another comes")
+}
+
+// The lines of the page word a warning in the language of the operator, with
+// the names of the file as they are: a name is never read as a part of the
+// text.
+func TestWarningLines(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.WithValue(context.Background(), constants.ContextLanguageKey, "fr")
+	fr := common.NewShell().Translator(httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil))
+
+	lines := warningLines(fr, backup.ConfWarnings{
+		{Reason: backup.WarnExpiredCertificate, Kind: backup.OwnerLocalAccount, Owner: "{parent}{entry}", Parent: "{entry}", Entry: "old"},
+		{Reason: "a_reason_of_tomorrow", Kind: backup.OwnerServer, Owner: "srv", Entry: "e"},
+	})
+
+	require.Len(t, lines, 2)
+	assert.Equal(t, "Compte « {parent}{entry} » du serveur « {entry} » : certificat « old » expiré, non importé.",
+		lines[0])
+	assert.Equal(t, `a_reason_of_tomorrow: server "srv" "e"`, lines[1], "a reason without a text is said as the log says it")
+
+	assert.Equal(t, "Et 1 autre : le journal de la passerelle les donne tous.", moreWarnings(fr, 1))
+	assert.Equal(t, "Et 7 autres : le journal de la passerelle les donne tous.", moreWarnings(fr, 7))
+	assert.Empty(t, moreWarnings(fr, 0))
 }

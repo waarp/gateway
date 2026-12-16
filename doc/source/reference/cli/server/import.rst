@@ -81,3 +81,15 @@ Cette commande accepte les options suivantes :
 .. option:: --help, -h
 
    Affiche l'aide de la commande.
+
+Quelle que soit la verbosité, et en simulation comme en import réel, la
+commande écrit sur sa sortie d'erreur une ligne ``Warning:`` pour chaque entrée
+du fichier laissée de côté (un certificat TLS expiré) ou prise avec une réserve
+(un mot de passe vide), puis le résultat avec leur nombre :
+
+.. code-block:: text
+
+   Warning: The certificate "my_certificate" of the server "my_server" has expired: it is not imported
+   Import successful, with 1 warning.
+
+Le code de retour reste ``0``.

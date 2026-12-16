@@ -56,6 +56,23 @@ Importer une configuration
       les éléments importés (:term:`serveurs locaux<serveur>`, clients et
       *filewatchers*) seront redémarrés une fois l'import terminé.
 
+   :resjson array warnings: [Optionnel] Ce que l'import a laissé de côté ou
+      pris avec une réserve. La réponse n'a pas de corps quand l'import n'a
+      aucun avertissement.
+   :resjsonarr string reason: Le motif : ``expired_certificate`` (le
+      certificat a expiré, il n'est pas importé) ou ``empty_password``
+      (l'objet est importé avec un mot de passe vide).
+   :resjsonarr string target: La catégorie du fichier concernée (``servers``
+      ou ``partners``).
+   :resjsonarr string kind: Le type de l'objet concerné : ``server``,
+      ``partner``, ``local_account`` ou ``remote_account``.
+   :resjsonarr string owner: Le nom de l'objet concerné.
+   :resjsonarr string parent: [Optionnel] Le serveur ou le partenaire d'un
+      compte.
+   :resjsonarr string entry: [Optionnel] Le nom de l'entrée concernée (le
+      certificat).
+   :resjsonarr string message: L'avertissement en toutes lettres.
+
    :statuscode 201: La configuration a été importée avec succès
    :statuscode 400: Le contenu de la requête est invalide
    :statuscode 401: Authentification d'utilisateur invalide
@@ -90,3 +107,23 @@ Importer une configuration
       .. code-block:: http
 
          HTTP/1.1 201 CREATED
+
+   **Exemple de réponse avec un avertissement**
+
+      .. code-block:: http
+
+         HTTP/1.1 201 CREATED
+         Content-Type: application/json
+
+         {
+           "warnings": [
+             {
+               "reason": "expired_certificate",
+               "target": "servers",
+               "kind": "server",
+               "owner": "my_server",
+               "entry": "my_certificate",
+               "message": "The certificate \"my_certificate\" of the server \"my_server\" has expired: it is not imported"
+             }
+           ]
+         }

@@ -2,6 +2,7 @@ package wg
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/jessevdk/go-flags"
+
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/rest/api"
 )
 
 const (
@@ -97,13 +100,7 @@ func (u *UpdateconfImport) execute(w io.Writer) error {
 
 	switch resp.StatusCode {
 	case http.StatusCreated:
-		if err := displayResponseMessage(w, resp); err != nil {
-			return err
-		}
-
-		fmt.Fprintln(w, "The configuration was successfully imported.")
-
-		return nil
+		return displayImportResult(w, resp)
 	default:
 		return fmt.Errorf("unexpected response (%s): %w", resp.Status, getResponseErrorMessage(resp))
 	}
@@ -178,6 +175,39 @@ func (u *UpdateconfExport) writeExport(w io.Writer, body io.Reader) error {
 	}
 
 	fmt.Fprintln(w, "The configuration was successfully exported.")
+
+	return nil
+}
+
+// displayImportResult writes the warnings of the import, one per line, then
+// its success. A body that is not JSON is written as it is.
+func displayImportResult(w io.Writer, resp *http.Response) error {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("failed to read the response body: %w", err)
+	}
+
+	var result api.OutImportResult
+	if json.Unmarshal(body, &result) != nil {
+		result.Warnings = nil
+
+		if len(body) > 0 {
+			fmt.Fprintln(w, string(body))
+		}
+	}
+
+	for i := range result.Warnings {
+		fmt.Fprintln(w, "Warning:", result.Warnings[i].Message)
+	}
+
+	switch len(result.Warnings) {
+	case 0:
+		fmt.Fprintln(w, "The configuration was successfully imported.")
+	case 1:
+		fmt.Fprintln(w, "The configuration was successfully imported, with 1 warning.")
+	default:
+		fmt.Fprintf(w, "The configuration was successfully imported, with %d warnings.\n", len(result.Warnings))
+	}
 
 	return nil
 }

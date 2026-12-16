@@ -12,6 +12,8 @@ package config
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +24,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"code.waarp.fr/lib/gui"
@@ -79,6 +82,7 @@ const (
 	doneParam       = liststate.DoneParam
 	categoriesParam = "categories"
 	restartedParam  = "restarted"
+	reportParam     = "report"
 	doneSimulated   = "simulated"
 	doneImported    = "imported"
 
@@ -89,6 +93,16 @@ const (
 	filePrefix    = "waarp-gateway"
 	markersSuffix = "-markers"
 	timeLayout    = "20060102-150405"
+)
+
+// What the gateway keeps of the warnings of an import for its result page:
+// the first warnings of each import, the last imports, for a time. The log
+// holds every warning.
+const (
+	maxWarnings    = 100
+	maxReports     = 32
+	reportLifetime = 15 * time.Minute
+	tokenBytes     = 16
 )
 
 // categories are the parts of the configuration, named as the REST API
@@ -119,9 +133,87 @@ var (
 var unsafeInName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
 type Handlers struct {
-	db     *database.DB
-	logger *log.Logger
-	shell  *common.Shell
+	db      *database.DB
+	logger  *log.Logger
+	shell   *common.Shell
+	reports reports
+}
+
+// report is what an import said to the one who ran it: its first warnings
+// and the count of the others.
+type report struct {
+	user     string
+	warnings backup.ConfWarnings
+	more     int
+	expires  time.Time
+}
+
+// reports keeps the warnings of the last imports between the import and its
+// result page, which comes after a redirection. They stay in the memory of
+// the gateway, as its sessions do: the address of the page only carries a
+// token, so that a page never shows what an import did not say.
+type reports struct {
+	mutex   sync.Mutex
+	byToken map[string]*report
+	order   []string
+}
+
+// keep stores the warnings of an import for its user and returns the token
+// that finds them again; the oldest report makes room for it.
+func (r *reports) keep(user string, warnings backup.ConfWarnings, now time.Time) string {
+	raw := make([]byte, tokenBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return ""
+	}
+
+	// The warnings kept are a copy: nothing holds the others in memory.
+	shown := make(backup.ConfWarnings, min(len(warnings), maxWarnings))
+	copy(shown, warnings)
+
+	kept := &report{user: user, warnings: shown, more: len(warnings) - len(shown), expires: now.Add(reportLifetime)}
+
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+
+	if r.byToken == nil {
+		r.byToken = map[string]*report{}
+	}
+
+	// The reports that have expired leave, then the oldest one when the
+	// others leave no room.
+	r.order = slices.DeleteFunc(r.order, func(token string) bool {
+		expired := now.After(r.byToken[token].expires)
+		if expired {
+			delete(r.byToken, token)
+		}
+
+		return expired
+	})
+
+	if len(r.order) >= maxReports {
+		delete(r.byToken, r.order[0])
+		r.order = r.order[1:]
+	}
+
+	token := hex.EncodeToString(raw)
+	r.byToken[token] = kept
+	r.order = append(r.order, token)
+
+	return token
+}
+
+// of returns the report of a token to the user who ran the import, as long
+// as it lasts; nil otherwise.
+func (r *reports) of(token, user string, now time.Time) *report {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+
+	kept := r.byToken[token]
+	if kept == nil || kept.user != user || now.After(kept.expires) {
+		return nil
+	}
+
+	return kept
 }
 
 func New(db *database.DB, logger *log.Logger) *Handlers {
@@ -153,6 +245,12 @@ type importForm struct {
 	// Refused is the message of the product when it refused the file or the
 	// import: shown as is, as the REST API answers it.
 	Refused string
+	// Warnings are the lines of what the previous import left aside or took
+	// with a reservation, and MoreWarnings the count of those not listed.
+	Warnings     []string
+	MoreWarnings string
+	// warned is what the file read says, before the import.
+	warned backup.ConfWarnings
 }
 
 // pageData is the page: the categories, the export card, the import card,
@@ -179,7 +277,16 @@ func (h *Handlers) Page(w http.ResponseWriter, r *http.Request) {
 	screen := h.screen(translate, 0)
 	screen.Notices = notices(translate, r.URL.Query())
 
-	h.shell.Render(w, h.logger, r, screen, pageView(h.newPage(translate, r)))
+	data := h.newPage(translate, r)
+
+	// The warnings of the previous import are for the one who ran it.
+	if kept := h.reports.of(r.URL.Query().Get(reportParam), common.GetUser(r).Username, time.Now()); kept != nil &&
+		data.Write {
+		data.Import.Warnings = warningLines(translate, kept.warnings)
+		data.Import.MoreWarnings = moreWarnings(translate, kept.more)
+	}
+
+	h.shell.Render(w, h.logger, r, screen, pageView(data))
 }
 
 // newPage is the page as it opens: every category checked, the default
@@ -287,6 +394,9 @@ func (h *Handlers) Import(w http.ResponseWriter, r *http.Request) {
 	dry := r.FormValue(fieldAction) != actionImport
 	restart := posted.Import.Restart && !dry
 
+	warnings := posted.Import.warned.For(targets)
+	warnings.Log(h.logger)
+
 	if err := backup.Import(h.db, h.logger, data, targets, dry, posted.Import.Reset, restart); err != nil {
 		posted.Import.Refused = err.Error()
 		h.refuse(w, r, translate, &posted)
@@ -305,6 +415,10 @@ func (h *Handlers) Import(w http.ResponseWriter, r *http.Request) {
 	result := url.Values{doneParam: {done}, categoriesParam: {labels(translate, targets)}}
 	if restart {
 		result.Set(restartedParam, "1")
+	}
+
+	if len(warnings) > 0 {
+		result.Set(reportParam, h.reports.keep(common.GetUser(r).Username, warnings, time.Now()))
 	}
 
 	liststate.RedirectTo(w, r, common.WebuiURL(pagePath), result)
@@ -378,7 +492,7 @@ func (h *Handlers) readImport(translate gui.Translator, r *http.Request) (*file.
 		return nil, posted, false
 	}
 
-	warnings.Log(h.logger)
+	posted.Import.warned = warnings
 
 	return data, posted, true
 }
@@ -460,6 +574,42 @@ func notices(translate gui.Translator, values url.Values) []gui.Notice {
 	}
 
 	return []gui.Notice{notice}
+}
+
+// warningLines words the warnings in the language of the operator. The
+// names come from the file: they are put in the text in one pass, never read
+// as a part of it. A reason the catalogue has no text for is said as the log
+// says it.
+func warningLines(translate gui.Translator, warnings backup.ConfWarnings) []string {
+	lines := make([]string, 0, len(warnings))
+
+	for _, warning := range warnings {
+		owner := translate("config.import.warnings.owner." + warning.Kind)
+		line := translate("config.import.warnings." + warning.Reason)
+
+		if strings.HasPrefix(owner, "¿") || strings.HasPrefix(line, "¿") {
+			lines = append(lines, warning.String())
+
+			continue
+		}
+
+		owner = strings.NewReplacer("{owner}", warning.Owner, "{parent}", warning.Parent).Replace(owner)
+		lines = append(lines, strings.NewReplacer("{owner}", owner, "{entry}", warning.Entry).Replace(line))
+	}
+
+	return lines
+}
+
+// moreWarnings says how many warnings the page does not list.
+func moreWarnings(translate gui.Translator, more int) string {
+	switch {
+	case more <= 0:
+		return ""
+	case more == 1:
+		return translate("config.import.warnings.more_one")
+	default:
+		return translate("config.import.warnings.more", "n", more)
+	}
 }
 
 // allCategories is every category as a checkbox: all checked when nothing
