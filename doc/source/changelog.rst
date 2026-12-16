@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :feature:`932` Les seuils d'échéance des certificats TLS se règlent (section
+  ``[certificates]``, 30 et 90 jours par défaut) et suivent la durée de vie :
+  un certificat de courte durée n'est plus signalé dès son premier jour (voir
+  :ref:`le guide <user-webui-certificates-thresholds>`).
 * :feature:`931` Interface Web : un certificat TLS se remplace depuis sa fiche,
   en une fois, sur les objets qui l'emploient, après lecture des contrôles ;
   la clé privée n'est demandée que si elle change (voir :ref:`le guide

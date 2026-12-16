@@ -29,10 +29,15 @@ const day = 24 * time.Hour
 
 // certPEM makes a self-signed certificate for a name, valid for the given
 // time from now, and its key, both in PEM.
+// The certificates of the tests were issued two years ago, unless a test
+// says otherwise: the thresholds stand as they are set, whatever the time a
+// certificate has left.
+const issuedAgo = 730 * day
+
 func certPEM(t *testing.T, name string, lifetime time.Duration) (cert, key string) {
 	t.Helper()
 
-	return datedPEM(t, name, time.Now().Add(-time.Hour), time.Now().Add(lifetime))
+	return datedPEM(t, name, time.Now().Add(-issuedAgo), time.Now().Add(lifetime))
 }
 
 // datedPEM makes a self-signed certificate for a name, valid between two

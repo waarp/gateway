@@ -68,7 +68,7 @@ func newCA(t *testing.T, name string, until time.Time) *ca {
 	tmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(time.Now().UnixNano()),
 		Subject:               pkix.Name{CommonName: name},
-		NotBefore:             time.Now().Add(-time.Hour),
+		NotBefore:             time.Now().AddDate(-2, 0, 0),
 		NotAfter:              until,
 		IsCA:                  true,
 		BasicConstraintsValid: true,
@@ -94,7 +94,7 @@ func (c *ca) leaf(t *testing.T, ip string) string {
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()),
 		Subject:      pkix.Name{CommonName: "partner " + ip},
-		NotBefore:    time.Now().Add(-time.Hour),
+		NotBefore:    time.Now().AddDate(-2, 0, 0),
 		NotAfter:     time.Now().Add(365 * 24 * time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
@@ -358,6 +358,8 @@ func TestList(t *testing.T) {
 		assert.Equal(t, 1, rows(body))
 		assert.Contains(t, body, ">ca-soon</a>")
 		assert.Contains(t, body, `name="validity" value="warn" checked`)
+		assert.Contains(t, body, "Expire bientôt")
+		assert.NotContains(t, body, "30 jours", "the threshold is a setting")
 
 		body = s.get(t, permRead, "/webui/authorities?type="+sftp.AuthoritySSHCert).Body.String()
 		assert.Equal(t, 1, rows(body))

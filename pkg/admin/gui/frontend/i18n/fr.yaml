@@ -120,8 +120,8 @@ dashboard:
     certs_unread: Non lus
     certs_none: Aucun
     certs_ok: Tous valides
-    certs_expiring: "Expirent sous 30 jours"
-    certs_expiring_one: Expire sous 30 jours
+    certs_expiring: Expirent bientôt
+    certs_expiring_one: Expire bientôt
     certs_expired: "{n} expirés"
     certs_expired_one: 1 expiré
     cert_item: "{owner} : {date}"
@@ -1542,7 +1542,7 @@ authorities:
   # Filtre de validité du certificat.
   validity:
     ok: Valide
-    warn: Expire dans les 30 jours
+    warn: Expire bientôt
     ko: Expirée
   identity:
     unreadable: Illisible
@@ -3984,7 +3984,7 @@ certs:
     expired: Aucun certificat expiré
     soon: "Aucun certificat n'expire sous {soon} jours"
     later: "Aucun certificat n'expire entre {soon} et {later} jours"
-    valid: "Aucun certificat au-delà de {later} jours"
+    valid: Aucun certificat valide sans échéance proche
   role:
     presented: Présenté
     presented_help: "Présenté par la passerelle : sa clé privée est enregistrée"

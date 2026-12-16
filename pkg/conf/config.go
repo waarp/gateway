@@ -76,6 +76,8 @@ type ServerConfig struct {
 	Database   DatabaseConfig   `group:"database"`
 	Controller ControllerConfig `group:"controller"`
 	Security   SecurityConfig   `group:"security"`
+
+	Certificates CertificatesConfig `group:"certificates"`
 }
 
 // PathsConfig holds the server paths.
@@ -160,6 +162,42 @@ type SecurityConfig struct {
 	AuthFailureWindow      time.Duration `ini-name:"AuthFailureWindow" default:"5m" description:"The period after which failed authentications are forgotten if no new failure occurs."`
 	AuthLockDuration       time.Duration `ini-name:"AuthLockDuration" default:"1m" description:"How long new attempts are refused once the maximum number of failures is reached. The duration doubles at each new lock."`
 	AuthMaxLockDuration    time.Duration `ini-name:"AuthMaxLockDuration" default:"30m" description:"The maximum duration of a lock."`
+}
+
+// CertificatesConfig holds the thresholds from which the end of a TLS
+// certificate is reported.
+//
+//nolint:lll // cannot split struct tags
+type CertificatesConfig struct {
+	ExpiryWarningDays uint32 `ini-name:"ExpiryWarningDays" default:"30" description:"The number of days before its end from which a TLS certificate is reported as expiring. A certificate is never reported before the last third of its lifetime."`
+	ExpiryNoticeDays  uint32 `ini-name:"ExpiryNoticeDays" default:"90" description:"The number of days before its end from which the renewal of a TLS certificate is to plan for, above ExpiryWarningDays. A certificate is never listed so in the first third of its lifetime."`
+}
+
+// errInvalidExpiryThresholds is returned for thresholds of the end of the
+// certificates that are not two numbers of days, the notice above the warning.
+var errInvalidExpiryThresholds = errors.New("invalid certificate expiry thresholds")
+
+// MaxExpiryThresholdDays bounds a threshold of the end of the certificates:
+// ten years, beyond the lifetime of any certificate worth a warning.
+const MaxExpiryThresholdDays = 3650
+
+// validate refuses a threshold of no day, which would report nothing, one
+// beyond the bound, and a notice that does not come before the warning.
+func (c *CertificatesConfig) validate() error {
+	switch {
+	case c.ExpiryNoticeDays > MaxExpiryThresholdDays:
+		return fmt.Errorf("%w: ExpiryNoticeDays (%d) must be %d days at most",
+			errInvalidExpiryThresholds, c.ExpiryNoticeDays, MaxExpiryThresholdDays)
+	case c.ExpiryWarningDays == 0:
+		return fmt.Errorf("%w: ExpiryWarningDays must be 1 day at least", errInvalidExpiryThresholds)
+	case c.ExpiryNoticeDays == 0:
+		return fmt.Errorf("%w: ExpiryNoticeDays must be 1 day at least", errInvalidExpiryThresholds)
+	case c.ExpiryNoticeDays <= c.ExpiryWarningDays:
+		return fmt.Errorf("%w: ExpiryNoticeDays (%d) must be above ExpiryWarningDays (%d)",
+			errInvalidExpiryThresholds, c.ExpiryNoticeDays, c.ExpiryWarningDays)
+	default:
+		return nil
+	}
 }
 
 func normalizePaths(configFile *ServerConfig) error {
@@ -292,6 +330,10 @@ func ParseServerConfig(userConfig string) (*ServerConfig, error) {
 	handleDeprecatedOpts(c, logging.NewLogger("Config file"))
 
 	if err := normalizePaths(c); err != nil {
+		return nil, err
+	}
+
+	if err := c.Certificates.validate(); err != nil {
 		return nil, err
 	}
 

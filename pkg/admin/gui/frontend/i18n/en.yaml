@@ -121,8 +121,8 @@ dashboard:
     certs_unread: Not read
     certs_none: None
     certs_ok: All valid
-    certs_expiring: "Expiring within 30 days"
-    certs_expiring_one: Expiring within 30 days
+    certs_expiring: Expiring soon
+    certs_expiring_one: Expiring soon
     certs_expired: "{n} expired"
     certs_expired_one: 1 expired
     cert_item: "{owner}: {date}"
@@ -1542,7 +1542,7 @@ authorities:
   # Filter on the validity of the certificate.
   validity:
     ok: Valid
-    warn: Expires within 30 days
+    warn: Expires soon
     ko: Expired
   identity:
     unreadable: Unreadable
@@ -3981,7 +3981,7 @@ certs:
     expired: No expired certificate
     soon: "No certificate expires within {soon} days"
     later: "No certificate expires between {soon} and {later} days"
-    valid: "No certificate beyond {later} days"
+    valid: No valid certificate without a near expiry
   role:
     presented: Presented
     presented_help: "Presented by the gateway: its private key is stored"

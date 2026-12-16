@@ -548,9 +548,12 @@ func makeGroup(translate gui.Translator, spec stateSpec, certs []Certificate, qu
 	return result
 }
 
-// delays are the bounds of the groups, in days, for the texts that name them.
+// delays are the bounds of the groups, in days, for the texts that name them:
+// the thresholds in force.
 func delays() []any {
-	return []any{"soon", int(soonDelay / day), "later", int(laterDelay / day)}
+	rule := certinfo.CurrentThresholds()
+
+	return []any{"soon", int(rule.Warning / day), "later", int(rule.Notice / day)}
 }
 
 // counted words a count with the key for none, for one or for several.

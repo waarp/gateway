@@ -43,19 +43,13 @@ const (
 	KindAuthority     = "authority"
 )
 
-// The state of a certificate at a given moment, from the most urgent.
+// The state of a certificate at a given moment, from the most urgent: the
+// one rule of the pages that judge a certificate.
 const (
-	StateExpired = "expired"
-	StateSoon    = "soon"  // ends within SoonDelay
-	StateLater   = "later" // ends within LaterDelay
-	StateValid   = "valid"
-)
-
-const (
-	// The delay of the sheets and of the dashboard cell.
-	soonDelay = certinfo.ExpiryWarning
-	// The delay within which a renewal is worth planning.
-	laterDelay = 90 * 24 * time.Hour
+	StateExpired = certinfo.ExpiryExpired
+	StateSoon    = certinfo.ExpirySoon
+	StateLater   = certinfo.ExpiryLater
+	StateValid   = certinfo.ExpiryValid
 )
 
 // Use is an object that holds a certificate. An account is named by its
@@ -74,8 +68,9 @@ type Use struct {
 	// with it: two objects may record the same certificate with two chains.
 	Chain []certinfo.Info
 	// Expires is the end of that chain: the end of its certificate that ends
-	// first, as the sheets judge it.
-	Expires time.Time
+	// first, as the sheets judge it; Starts is the start of that certificate,
+	// whose lifetime the end is judged on.
+	Starts, Expires time.Time
 
 	// presented lists the certificates the object presents, in the order of
 	// their registration, and rank is the place of this one among them: what
@@ -159,37 +154,29 @@ type Certificate struct {
 	certinfo.Info
 
 	Role string
-	// Expires is the nearest end of the chains of the objects listed: a user
-	// is told nothing of the chain of an object they may not read.
-	Expires time.Time
-	Uses    []Use
+	// Expires is the nearest end of the chains of the objects listed, and
+	// Starts the start of the certificate that ends then: a user is told
+	// nothing of the chain of an object they may not read.
+	Starts, Expires time.Time
+	Uses            []Use
 }
 
-// nearestEnd is the end of the chain of the uses that ends first.
-func nearestEnd(uses []Use) time.Time {
-	var end time.Time
-
+// nearestEnd is the end of the chain of the uses that ends first, with the
+// start of the certificate that carries it.
+func nearestEnd(uses []Use) (start, end time.Time) {
 	for i := range uses {
 		if end.IsZero() || uses[i].Expires.Before(end) {
-			end = uses[i].Expires
+			start, end = uses[i].Starts, uses[i].Expires
 		}
 	}
 
-	return end
+	return start, end
 }
 
-// State judges the certificate at now, on the end of its chain.
+// State judges the certificate at now, on the end of its chain, by the
+// thresholds in force.
 func (c *Certificate) State(now time.Time) string {
-	switch {
-	case c.Expires.Before(now):
-		return StateExpired
-	case c.Expires.Before(now.Add(soonDelay)):
-		return StateSoon
-	case c.Expires.Before(now.Add(laterDelay)):
-		return StateLater
-	default:
-		return StateValid
-	}
+	return certinfo.Judge(c.Starts, c.Expires, now)
 }
 
 // certRow is what the inventory reads of an authentication method: who holds
@@ -412,7 +399,8 @@ func (i *inventory) add(role, pemText string, use *Use) {
 		i.list = append(i.list, Certificate{Info: chain[0], Role: role})
 	}
 
-	use.Chain, use.Expires = chain, certinfo.Nearest(chain).NotAfter
+	nearest := certinfo.Nearest(chain)
+	use.Chain, use.Starts, use.Expires = chain, nearest.NotBefore, nearest.NotAfter
 	i.list[index].Uses = append(i.list[index].Uses, *use)
 }
 
@@ -422,7 +410,7 @@ func (i *inventory) add(role, pemText string, use *Use) {
 func (i *inventory) sorted() []Certificate {
 	for index := range i.list {
 		slices.SortFunc(i.list[index].Uses, compareUses)
-		i.list[index].Expires = nearestEnd(i.list[index].Uses)
+		i.list[index].Starts, i.list[index].Expires = nearestEnd(i.list[index].Uses)
 	}
 
 	slices.SortStableFunc(i.list, func(a, b Certificate) int {
@@ -547,7 +535,7 @@ func Visible(all []Certificate, perms model.PermsMask) []Certificate {
 		})
 
 		if len(cert.Uses) > 0 {
-			cert.Expires = nearestEnd(cert.Uses)
+			cert.Starts, cert.Expires = nearestEnd(cert.Uses)
 			seen = append(seen, cert)
 		}
 	}

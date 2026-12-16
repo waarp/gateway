@@ -347,3 +347,29 @@ préfixe /64. Les blocages suivent les mêmes durées que ceux par compte.
    La durée maximale d'un blocage.
 
    Valeur par défaut : ``30m``
+
+Section ``[certificates]``
+==========================
+
+La section ``[certificates]`` règle les seuils à partir desquels l'échéance
+d'un certificat TLS est signalée dans l'interface Web (voir :ref:`le guide
+<user-webui-certificates-thresholds>`). Un seuil ne couvre jamais plus qu'une
+part de la durée de vie du certificat : le dernier tiers pour le premier, les
+deux derniers tiers pour le second. Les deux valeurs sont lues au démarrage ;
+une valeur nulle ou supérieure à 3650 jours, ou un second seuil qui n'est pas
+supérieur au premier, est refusée.
+
+.. confval:: ExpiryWarningDays
+
+   Le nombre de jours avant son échéance à partir duquel un certificat est
+   signalé en alerte.
+
+   Valeur par défaut : ``30``
+
+.. confval:: ExpiryNoticeDays
+
+   Le nombre de jours avant son échéance à partir duquel le renouvellement
+   d'un certificat est à prévoir. Il doit être supérieur à
+   ``ExpiryWarningDays``.
+
+   Valeur par défaut : ``90``

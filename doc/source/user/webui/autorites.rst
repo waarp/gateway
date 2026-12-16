@@ -58,7 +58,9 @@ La liste
        quand l'identité enregistrée ne se lit pas.
    * - Validité
      - Pour une autorité TLS, l'état de son certificat : *Valide*, *Expire
-       dans les 30 jours* ou *Expirée*, chacun avec sa forme ; rien pour une
+       le…* à l'approche de l'échéance (voir :ref:`les seuils
+       <user-webui-certificates-thresholds>`) ou *Expirée*, chacun avec sa
+       forme ; rien pour une
        autorité SSH, dont la clé n'expire pas.
    * - Hôtes autorisés
      - *Tous les hôtes*, ou les deux premiers hôtes et le nombre des autres.

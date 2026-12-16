@@ -192,7 +192,7 @@ func TestExportWritesTheListTheUserSees(t *testing.T) {
 	assert.Equal(t, "Serveur srv-https ; Serveur srv-webdav ; Compte distant gw-prod sur banque-a", shared[3])
 	assert.Regexp(t, `^\d{4}-\d{2}-\d{2}$`, shared[6])
 	assert.Equal(t, shared[6], shared[7], "the certificate alone is its chain")
-	assert.Equal(t, "12", shared[8])
+	assert.Equal(t, "742", shared[8], "two years, and twelve days left")
 	assert.Equal(t, "-18", shared[9], "a number, for a spreadsheet to sort")
 	assert.Len(t, shared[10], 95)
 
@@ -235,7 +235,7 @@ func TestExportTellsTheEndOfTheChain(t *testing.T) {
 	require.Len(t, lines, 2)
 	assert.NotEqual(t, lines[1][6], lines[1][7])
 	assert.Equal(t, time.Now().UTC().Add(5*day).Format(time.DateOnly), lines[1][7])
-	assert.Equal(t, "200", lines[1][8])
+	assert.Equal(t, "930", lines[1][8])
 }
 
 // The live list only replaces the parts that stand inside it: the export link

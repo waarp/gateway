@@ -9,6 +9,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/constants"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/authorities"
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certinfo"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/certs"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/clients"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/clouds"
@@ -30,6 +31,7 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/handlers/watchers"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/webfs"
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/internal"
+	"code.waarp.fr/apps/gateway/gateway/pkg/conf"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
@@ -41,6 +43,15 @@ const permAuthenticated model.PermsMask = 0
 
 func MakeRouter(router *mux.Router, db *database.DB, logger *log.Logger) {
 	router.PathPrefix(constants.StaticPrefix).Handler(staticFiles())
+
+	// Every page that shows a certificate judges its end by the thresholds
+	// of the configuration of the node.
+	var thresholds *conf.CertificatesConfig
+	if db.Config != nil {
+		thresholds = &db.Config.Certificates
+	}
+
+	certinfo.SetThresholds(certinfo.ThresholdsOf(thresholds))
 
 	MakeHomeRouter(router, db, logger)
 	MakeDashboardRouter(router, db, logger)

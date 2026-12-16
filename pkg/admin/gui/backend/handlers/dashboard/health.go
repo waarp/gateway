@@ -64,7 +64,7 @@ func healthCells(translate gui.Translator, in *healthInput) []gui.HealthItem {
 }
 
 // certsCell counts the certificates of the node about to expire: the
-// expired ones first, then those ending within thirty days; "all valid"
+// expired ones first, then those reported as expiring by the thresholds in force; "all valid"
 // otherwise. The count is the health of the node, shown to all; the tooltip
 // names the holders a user may read, and the cell leads to the certificates
 // screen for those it opens to.

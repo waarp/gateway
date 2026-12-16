@@ -41,7 +41,8 @@ certificat s'ajoute, se remplace ou se retire sur l'objet qui le porte.
 =========
 
 Quatre tuiles, en tête de page, répartissent les certificats par échéance :
-*Expirés*, *Sous 30 jours*, *Sous 90 jours* et *Au-delà*. Chacune donne le
+*Expirés*, *Sous 30 jours*, *Sous 90 jours* et *Au-delà* (les deux durées
+suivent :ref:`les seuils <user-webui-certificates-thresholds>`). Chacune donne le
 nombre de certificats, son état en toutes lettres (*Défaut*, *Alerte*, *À
 prévoir*, *Valides*) et ce qui presse : le nombre de certificats présentés par
 la Gateway, ou la prochaine échéance. Un seul tableau est affiché à la fois,
@@ -51,6 +52,25 @@ compte au moins un certificat.
 L'échéance retenue est celle de la chaîne : quand un objet a enregistré, avec
 son certificat, un certificat intermédiaire qui expire plus tôt, c'est cette
 date qui classe le certificat.
+
+.. _user-webui-certificates-thresholds:
+
+Seuils
+------
+
+Deux seuils classent un certificat encore valide : sous le premier, 30 jours
+par défaut, il est signalé en *Alerte* ; sous le second, 90 jours par défaut,
+son renouvellement est *À prévoir*. Ils se règlent dans la section
+``[certificates]`` du :ref:`fichier de configuration <configuration-file>`, et
+les tuiles portent les valeurs en vigueur. Le tableau de bord, cet écran, les
+fiches et les onglets *Authentification* suivent la même règle.
+
+Un seuil ne couvre jamais plus qu'une part de la durée de vie du certificat :
+l'alerte ne vient pas avant son dernier tiers, et *À prévoir* pas avant la fin
+de son premier tiers. Un certificat émis pour 47 jours est ainsi valide ses
+15 premiers jours et signalé à partir du 32\ :sup:`e`, au lieu de l'être dès
+son premier jour. Avec les seuils par défaut, un certificat émis pour 135 jours
+ou plus les suit tels quels.
 
 .. list-table::
    :header-rows: 1

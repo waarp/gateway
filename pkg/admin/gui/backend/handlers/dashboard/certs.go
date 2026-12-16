@@ -18,7 +18,7 @@ const (
 )
 
 // certSummary sums up the certificates of the node: how many there
-// are, how many are expired, how many expire within certinfo.ExpiryWarning,
+// are, how many are expired, how many are reported as expiring (certinfo.Thresholds),
 // and those ones, the soonest first. Unread says they could not be read
 // (a value the base cannot decipher, for instance): the cell says so, the
 // other figures stand.

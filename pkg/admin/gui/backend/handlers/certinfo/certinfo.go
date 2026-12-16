@@ -23,13 +23,12 @@ import (
 )
 
 // The validity state of a certificate, as the statuses of the kit show it: a
-// round for a valid one, the triangle for one that expires within
-// ExpiryWarning, the diamond for an expired one.
+// round for a valid one, the triangle for one reported as expiring (see
+// Thresholds), the diamond for an expired one.
 const (
-	StateOK       = "ok"
-	StateWarn     = "warn"
-	StateKO       = "ko"
-	ExpiryWarning = 30 * 24 * time.Hour
+	StateOK   = "ok"
+	StateWarn = "warn"
+	StateKO   = "ko"
 )
 
 // Info is what a certificate or a public key says: the subject, the issuer,
@@ -173,9 +172,9 @@ func SubjectOf(cert *x509.Certificate) string {
 	}
 }
 
-// Expiry is the validity state of a certificate: expired, expiring within
-// ExpiryWarning, or valid, with its date; nothing when it has no validity (a
-// key, an unreadable certificate).
+// Expiry is the validity state of a certificate: expired, reported as
+// expiring by the thresholds in force, or valid, with its date; nothing when
+// it has no validity (a key, an unreadable certificate).
 func (i *Info) Expiry(translate gui.Translator, now time.Time) gui.Status {
 	if i.NotAfter.IsZero() {
 		return gui.Status{}
@@ -183,10 +182,10 @@ func (i *Info) Expiry(translate gui.Translator, now time.Time) gui.Status {
 
 	date := i.NotAfter.Format(translate("auth.date"))
 
-	switch {
-	case i.NotAfter.Before(now):
+	switch Judge(i.NotBefore, i.NotAfter, now) {
+	case ExpiryExpired:
 		return gui.Status{State: StateKO, Label: translate("auth.content.expired", "date", date)}
-	case i.NotAfter.Before(now.Add(ExpiryWarning)):
+	case ExpirySoon:
 		return gui.Status{State: StateWarn, Label: translate("auth.content.expires", "date", date)}
 	default:
 		return gui.Status{State: StateOK, Label: translate("auth.content.valid", "date", date)}

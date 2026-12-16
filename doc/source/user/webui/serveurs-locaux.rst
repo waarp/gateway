@@ -255,8 +255,9 @@ quand l'instance l'autorise (voir :ref:`reference-auth-methods`).
 
 Le tableau d'un onglet *Authentification* donne le nom du moyen, son type et
 un *contenu* lisible qui ne révèle jamais le secret : pour un certificat, le
-sujet et la date d'expiration (*Valide jusqu'au…*, *Expire le…* quand elle
-tombe sous trente jours, *Expiré le…* en rouge) ; pour une clé, son type et
+sujet et la date d'expiration (*Valide jusqu'au…*, *Expire le…* à
+l'approche de l'échéance, selon :ref:`les seuils
+<user-webui-certificates-thresholds>`, *Expiré le…* en rouge) ; pour une clé, son type et
 son empreinte ; pour un mot de passe ou une clé privée, « défini, non
 affiché ». La page d'un moyen détaille le sujet, l'émetteur, la validité et
 l'empreinte SHA-256 d'un certificat, ou le type et l'empreinte d'une clé, et

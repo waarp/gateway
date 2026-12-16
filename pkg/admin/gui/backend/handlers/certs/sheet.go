@@ -226,7 +226,7 @@ func (h *Handlers) Detail(w http.ResponseWriter, r *http.Request) {
 		Actions: []gui.Action{
 			{Icon: "download", Label: translate("certs.action.download"), URL: sheetURL(cert) + downloadPath},
 		},
-		State:        stateOf(translate, cert.Expires, now, true),
+		State:        stateOf(translate, cert.Starts, cert.Expires, now, true),
 		From:         cert.NotBefore.UTC().Format(layout),
 		To:           cert.NotAfter.UTC().Format(layout),
 		Life:         oneOrMore(translate, lifeDays(cert), "certs.sheet.days_one", "certs.sheet.days"),
@@ -354,19 +354,19 @@ func chainsMeta(translate gui.Translator, cert *Certificate, chains []chainView)
 // and the word carry the state, never the colour alone. The strong wording
 // is the one of the certificate itself: it counts the days of a valid one,
 // which a line of a chain, next to its end, does not.
-func stateOf(translate gui.Translator, end, now time.Time, strong bool) gui.Status {
+func stateOf(translate gui.Translator, start, end, now time.Time, strong bool) gui.Status {
 	days := int(end.Sub(now) / day)
 
-	switch {
-	case end.Before(now):
+	switch near := certinfo.Judge(start, end, now); near {
+	case StateExpired:
 		return gui.Status{
 			State: "ko", Strong: strong,
 			Label: counted(translate, -days, "certs.sheet.state.expired_today",
 				"certs.sheet.state.expired_one", "certs.sheet.state.expired"),
 		}
-	case end.Before(now.Add(laterDelay)):
+	case StateSoon, StateLater:
 		state := "warn"
-		if !end.Before(now.Add(soonDelay)) {
+		if near == StateLater {
 			state = "" // to plan for: the words say it, without a shape
 		}
 
@@ -418,7 +418,7 @@ func chainsOf(translate gui.Translator, cert *Certificate, now time.Time) []chai
 					Rank:    translate(rankOf(j, &use.Chain[j])),
 					Subject: use.Chain[j].Subject,
 					End:     use.Chain[j].NotAfter.UTC().Format(translate("auth.date")),
-					State:   stateOf(translate, use.Chain[j].NotAfter, now, false),
+					State:   stateOf(translate, use.Chain[j].NotBefore, use.Chain[j].NotAfter, now, false),
 				})
 			}
 

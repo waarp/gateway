@@ -49,7 +49,7 @@ func certPEM(t *testing.T, name string, notAfter time.Time) (cert, key string) {
 
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: name},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: notAfter,
+		NotBefore: time.Now().AddDate(-2, 0, 0), NotAfter: notAfter,
 		KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, BasicConstraintsValid: true, IsCA: true,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)},
 	}
@@ -367,7 +367,7 @@ func TestPage(t *testing.T) {
 		body := s.serve(t, write|model.PermServersRead, "fr", "/webui/dashboard").Body.String()
 		health := part(t, body, "tdb-health")
 
-		assert.Contains(t, health, `<a class="w-health__item w-health__item--warn" href="/webui/certificates?origin=%2Fwebui%2Fdashboard" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--warn">Expire sous 30 jours</span></a>`)
+		assert.Contains(t, health, `<a class="w-health__item w-health__item--warn" href="/webui/certificates?origin=%2Fwebui%2Fdashboard" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--warn">Expire bientôt</span></a>`)
 
 		// A user who reads the transfers only: the same count, the health of
 		// the node, without the name of a server they may not read, and

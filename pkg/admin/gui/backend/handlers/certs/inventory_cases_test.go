@@ -30,7 +30,7 @@ func signed(t *testing.T, tmpl, parent *x509.Certificate, parentKey *ecdsa.Priva
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	tmpl.NotBefore, tmpl.NotAfter = time.Now().Add(-time.Hour), time.Now().Add(lifetime)
+	tmpl.NotBefore, tmpl.NotAfter = time.Now().Add(-issuedAgo), time.Now().Add(lifetime)
 	if parent == nil {
 		parent, parentKey = tmpl, key
 	}
