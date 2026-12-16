@@ -45,8 +45,7 @@ func getTLSConf(host string, tlsVersion protoutils.TLSVersion, partnerCreds, acc
 
 	for _, cred := range accountCreds {
 		if cred.Type == auth.TLSCertificate {
-			cert, err := utils.X509KeyPair(cred.Value, cred.Value2)
-			if err != nil {
+			if cert, err := utils.X509KeyPair(cred.Value, cred.Value2); err == nil {
 				conf.Certificates = append(conf.Certificates, cert)
 			}
 		}
