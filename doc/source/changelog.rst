@@ -3,6 +3,8 @@
 Historique des versions
 =======================
 
+* :bug:`936` Correction d'un bug de l'outil ``get-remote`` qui empêchait
+  l'authentification par certificat TLS client.
 * :bug:`941` Correction d'une potentielle erreur d'overflow dans le calcul du
   délai de reprise automatique des transferts.
 * :bug:`939` La commande ``change-aes-passphrase`` pour changer la clé AES de
