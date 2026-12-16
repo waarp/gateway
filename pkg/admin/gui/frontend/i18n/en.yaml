@@ -125,6 +125,10 @@ dashboard:
     certs_expiring_one: Expiring soon
     certs_expired: "{n} expired"
     certs_expired_one: 1 expired
+    # When expired certificates and others near their end add up: "1 expired, 2 soon".
+    certs_both: "{expired}, {soon}"
+    certs_soon: "{n} soon"
+    certs_soon_one: 1 soon
     cert_item: "{owner}: {date}"
     cert_server: "server {name}"
     cert_partner: "partner {name}"

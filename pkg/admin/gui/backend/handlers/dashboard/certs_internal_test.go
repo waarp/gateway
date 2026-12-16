@@ -7,8 +7,10 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -125,6 +127,31 @@ func TestCertificatesCellNamesAHolderTheUserMayRead(t *testing.T) {
 	assert.Empty(t, none.Title)
 	assert.Empty(t, none.Href)
 	assert.Equal(t, servers.Value, none.Value, "the count is the same for all")
+}
+
+// One expired certificate and two about to expire: the figure counts the
+// three, and so does the text.
+func TestCertificatesCellAccountsForBothKinds(t *testing.T) {
+	t.Parallel()
+
+	txt := texts{translate: func(key string, args ...any) string {
+		return strings.TrimPrefix(key, healthKeys) + fmt.Sprint(args)
+	}}
+
+	both := certsCell(txt, &certSummary{Total: 12, Expired: 1, Expiring: 2}, model.PermAll)
+	assert.Equal(t, "3", both.Value)
+	assert.Equal(t, "/ 12", both.Unit)
+	assert.Equal(t, stateKO, both.State)
+	assert.Equal(t, "certs_both[expired certs_expired_one[] soon certs_soon[n 2]]", both.Text)
+
+	// Alone, each kind keeps its wording.
+	expired := certsCell(txt, &certSummary{Total: 12, Expired: 2}, model.PermAll)
+	assert.Equal(t, "2", expired.Value)
+	assert.Equal(t, "certs_expired[n 2]", expired.Text)
+
+	soon := certsCell(txt, &certSummary{Total: 12, Expiring: 1}, model.PermAll)
+	assert.Equal(t, "1", soon.Value)
+	assert.Equal(t, "certs_expiring_one[]", soon.Text)
 }
 
 // The date of an item is the end of the nearest chain of the node: the cell

@@ -124,6 +124,10 @@ dashboard:
     certs_expiring_one: Expire bientôt
     certs_expired: "{n} expirés"
     certs_expired_one: 1 expiré
+    # Quand des certificats expirés et d'autres proches de leur fin se cumulent : « 1 expiré, 2 bientôt ».
+    certs_both: "{expired}, {soon}"
+    certs_soon: "{n} bientôt"
+    certs_soon_one: 1 bientôt
     cert_item: "{owner} : {date}"
     cert_server: "serveur {name}"
     cert_partner: "partenaire {name}"

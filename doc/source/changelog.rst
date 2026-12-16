@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`891` Interface Web : la cellule « Certificats » du tableau de bord dit
+  les certificats expirés et ceux qui expirent bientôt quand il y a les deux,
+  au lieu de ne nommer que les expirés.
 * :feature:`932` Les seuils d'échéance des certificats TLS se règlent (section
   ``[certificates]``, 30 et 90 jours par défaut) et suivent la durée de vie :
   un certificat de courte durée n'est plus signalé dès son premier jour (voir

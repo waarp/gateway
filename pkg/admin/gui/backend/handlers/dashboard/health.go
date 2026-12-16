@@ -63,11 +63,11 @@ func healthCells(translate gui.Translator, in *healthInput) []gui.HealthItem {
 	return cells
 }
 
-// certsCell counts the certificates of the node about to expire: the
-// expired ones first, then those reported as expiring by the thresholds in force; "all valid"
-// otherwise. The count is the health of the node, shown to all; the tooltip
-// names the holders a user may read, and the cell leads to the certificates
-// screen for those it opens to.
+// certsCell counts the certificates of the node to renew: the expired ones
+// and those reported as expiring by the thresholds in force, the text saying
+// each kind there is; "all valid" otherwise. The count is the health of the
+// node, shown to all; the tooltip names the holders a user may read, and the
+// cell leads to the certificates screen for those it opens to.
 func certsCell(txt texts, certs *certSummary, perms model.PermsMask) gui.HealthItem {
 	cell := gui.HealthItem{Label: txt.health("certs")}
 
@@ -104,6 +104,12 @@ func certsCell(txt texts, certs *certSummary, perms model.PermsMask) gui.HealthI
 		cell.Value, cell.Unit = strconv.Itoa(certs.Expired+certs.Expiring), "/ "+strconv.Itoa(certs.Total)
 		cell.State = stateKO
 		cell.Text = txt.count(healthKeys, "certs_expired", uint64(certs.Expired)) //nolint:gosec // a count
+
+		// The figure counts both kinds: so does the text.
+		if certs.Expiring > 0 {
+			soon := txt.count(healthKeys, "certs_soon", uint64(certs.Expiring)) //nolint:gosec // a count
+			cell.Text = txt.health("certs_both", "expired", cell.Text, "soon", soon)
+		}
 	case certs.Expiring > 0:
 		cell.Value, cell.Unit = strconv.Itoa(certs.Expiring), "/ "+strconv.Itoa(certs.Total)
 		cell.State = stateWarn

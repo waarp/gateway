@@ -386,6 +386,23 @@ func TestPage(t *testing.T) {
 
 		assert.Contains(t, health, `<a class="w-health__item w-health__item--ko" href="/webui/certificates?origin=%2Fwebui%2Fdashboard" title="serveur srv-https : `+date+`"><span class="w-health__label">Certificats</span> <span class="w-health__value">1<small>/ 2</small></span> <span class="w-status w-status--ko">1 expiré</span></a>`)
 
+		// With two authorities about to expire then, the figure counts the
+		// three and the text says both kinds, in each language.
+		for _, name := range []string{"ca-a", "ca-b"} {
+			soon, _ := certPEM(t, name, time.Now().Add(35*24*time.Hour))
+			authority := &model.Authority{Name: name, Type: auth.AuthorityTLS, PublicIdentity: soon}
+			require.NoError(t, s.db.Insert(authority).Run())
+			t.Cleanup(func() { require.NoError(t, s.db.Delete(authority).Run()) })
+		}
+
+		for lang, text := range map[string]string{"fr": "1 expiré, 2 bientôt", "en": "1 expired, 2 soon"} {
+			s.h.last = reading{}
+			health = part(t, s.serve(t, write, lang, "/webui/dashboard").Body.String(), "tdb-health")
+
+			assert.Contains(t, health, `<span class="w-health__value">3<small>/ 4</small></span> `+
+				`<span class="w-status w-status--ko">`+text+`</span>`)
+		}
+
 		s.now, s.h.last = at(21, 16, 5), reading{}
 	})
 
