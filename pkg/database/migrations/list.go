@@ -361,4 +361,9 @@ var Migrations = []Change{
 		Up:          ver0_18_0TransfersViewUnionAllUp,
 		Down:        ver0_18_0TransfersViewUnionAllDown,
 	},
+	{ // #69
+		Description: `Add the "run_condition" column to the "tasks" table`,
+		Up:          ver0_19_0AddTaskRunConditionUp,
+		Down:        ver0_19_0AddTaskRunConditionDown,
+	},
 }

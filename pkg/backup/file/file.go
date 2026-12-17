@@ -136,6 +136,10 @@ type Rule struct {
 type Task struct {
 	Type string            `json:"type" yaml:"type"`
 	Args map[string]string `json:"args" yaml:"args"`
+
+	// Condition is the expression which must hold for the task to be
+	// executed. A task without a condition is always executed.
+	Condition string `json:"condition,omitempty" yaml:"condition,omitempty"`
 }
 
 // User is the JSON struct representing a gateway user.

@@ -50,16 +50,22 @@ Consulter une règle
 
       * ``type`` (*string*) - Le type de traitements.
       * ``reception`` (*object*) - Les arguments du traitement. La structure dépend du type de traitement.
+      * ``condition`` (*string*) - *Optionnel*. La condition d'exécution du traitement
+        (voir :ref:`reference-tasks-conditions`).
 
    :resjson array postTasks: La liste des post-traitements de la règle.
 
       * ``type`` (*string*) - Le type de traitement.
       * ``reception`` (*object*) - Les arguments du traitement. La structure dépend du type de traitement.
+      * ``condition`` (*string*) - *Optionnel*. La condition d'exécution du traitement
+        (voir :ref:`reference-tasks-conditions`).
 
    :resjson array errorTasks: La liste des traitements d'erreur de la règle.
 
       * ``type`` (*string*) - Le type de traitement.
       * ``reception`` (*object*) - Les arguments du traitement. La structure dépend du type de traitement.
+      * ``condition`` (*string*) - *Optionnel*. La condition d'exécution du traitement
+        (voir :ref:`reference-tasks-conditions`).
 
    :resjson object authorized: Les agents autorisés à utiliser cette règle. Par
       défaut, si cet objet est vide, alors la règle peut être utilisée par tous

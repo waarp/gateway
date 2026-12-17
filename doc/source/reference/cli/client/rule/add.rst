@@ -65,7 +65,8 @@ Ajoute une nouvelle règle avec les attributs fournis ci-dessous.
    doivent être renseignés sous la forme d'un objet JSON avec 2 champs: le champ
    ``type`` et le champ ``args``. Le premier est une chaîne de caractères
    contenant la commande a exécuter, le second est un objet JSON contenant les
-   arguments de la commande.
+   arguments de la commande. Un champ facultatif ``condition`` porte la
+   condition d'exécution du traitement (voir :ref:`reference-tasks-conditions`).
 
 .. option:: -s <TASK>, --post=<TASK>
 
@@ -75,7 +76,8 @@ Ajoute une nouvelle règle avec les attributs fournis ci-dessous.
    doivent être renseignés sous la forme d'un objet JSON avec 2 champs: le champ
    ``type`` et le champ ``args``. Le premier est une chaîne de caractères
    contenant la commande a exécuter, le second est un objet JSON contenant les
-   arguments de la commande.
+   arguments de la commande. Un champ facultatif ``condition`` porte la
+   condition d'exécution du traitement (voir :ref:`reference-tasks-conditions`).
 
 .. option:: -e <TASK>, --err=<TASK>
 
@@ -85,7 +87,8 @@ Ajoute une nouvelle règle avec les attributs fournis ci-dessous.
    Les traitements doivent être renseignés sous la forme d'un objet JSON
    avec 2 champs: le champ ``type`` et le champ ``args``. Le premier est une
    chaîne de caractères contenant la commande a exécuter, le second est un objet JSON
-   contenant les arguments de la commande.
+   contenant les arguments de la commande. Un champ facultatif ``condition`` porte la
+   condition d'exécution du traitement (voir :ref:`reference-tasks-conditions`).
 
 .. option:: -o <PATH>, --out_path=<PATH>
 

@@ -201,6 +201,10 @@ func displayTask(w io.Writer, index int, task *api.Task) {
 		Style333.Printf(w, "Task #%d %q with args:", index+1, task.Type)
 		displayMap(w, Style4444, task.Args)
 	}
+
+	if task.Condition != "" {
+		Style4444.PrintL(w, "Condition", task.Condition)
+	}
 }
 
 func displayTaskChain(w io.Writer, title string, chain []*api.Task) {

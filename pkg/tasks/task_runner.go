@@ -74,6 +74,31 @@ func (r *Runner) runTask(updTicker *time.Ticker, task *model.Task, taskInfo stri
 		return newError(types.TeExternalOperation, "unknown task type: %s", task.Type)
 	}
 
+	// The condition of the task is evaluated first: false, the task is
+	// skipped and the chain goes on; an error, the task fails. In the error
+	// chain, the task is skipped instead: the error of the transfer stays the
+	// one which is told, and the tasks which tell of it still run.
+	met, condErr := evalCondition(task.Condition, r.transCtx)
+	if condErr != nil && task.Chain == model.ChainError {
+		r.Logger.Errorf("%s: condition %q: %v: the task is skipped", taskInfo, task.Condition, condErr)
+
+		return r.updateProgress(updTicker, task)
+	}
+
+	if condErr != nil {
+		r.Logger.Errorf("%s: condition %q: %v", taskInfo, task.Condition, condErr)
+		r.transCtx.Transfer.ErrCode = types.TeExternalOperation
+		r.transCtx.Transfer.ErrDetails = fmt.Sprintf("%s: condition %q: %v", taskInfo, task.Condition, condErr)
+
+		return newErrorWith(types.TeExternalOperation, taskInfo+": condition", condErr)
+	}
+
+	if !met {
+		r.Logger.Debugf("Skipping task %s: its condition %q is not met", taskInfo, task.Condition)
+
+		return r.updateProgress(updTicker, task)
+	}
+
 	args, setupErr := r.setup(task)
 	if setupErr != nil {
 		r.Logger.Errorf("%s: setup failed: %v", taskInfo, setupErr)

@@ -47,6 +47,8 @@ const (
 
 //nolint:gochecknoinits //init is required here
 func init() {
+	model.ConditionValidator = validateCondition
+
 	// File operations
 	model.ValidTasks[Copy] = newRunner[*copyTask]
 	model.ValidTasks[CopyRename] = newRunner[*copyRenameTask]

@@ -23,6 +23,12 @@ func GetTaskRunner(typ string) TaskRunner {
 	return getter()
 }
 
+// ConditionValidator tells whether a task may hold a condition (nil when it
+// may). The tasks package sets it: it knows the markers a condition reads.
+//
+//nolint:gochecknoglobals // global var is used by design, as ValidTasks
+var ConditionValidator func(condition string) error
+
 // TaskValidator is an optional interface which can be implemented by task
 // executors (alongside TaskRunner). This interface can be implemented if the
 // task's arguments need to be checked before executing the task.
@@ -61,6 +67,22 @@ type Task struct {
 	Rank   int8        `gorm:"column:rank"`
 	Type   string      `gorm:"column:type"`
 	Args   Map[string] `gorm:"column:args;serializer:json"`
+
+	// Condition is the optional expression evaluated before the task: the
+	// task runs when it is true, it is skipped when it is false. Empty, the
+	// task always runs.
+	Condition string `gorm:"column:run_condition"`
+}
+
+// At returns the task placed at another rank, chain or rule: what the task
+// does (its type, its arguments, its condition) is kept, where it stands
+// changes. Every copy of a task goes through it, so that nothing a task
+// holds is left behind.
+func (t *Task) At(ruleID int64, chain Chain, rank int8) *Task {
+	placed := *t
+	placed.RuleID, placed.Chain, placed.Rank = ruleID, chain, rank
+
+	return &placed
 }
 
 func (*Task) TableName() string   { return TableTasks }
@@ -80,6 +102,10 @@ func (t *Task) validateTasks(db database.ReadAccess) error {
 		return database.NewValidationErrorf("%q is not a valid task Type", t.Type)
 	}
 
+	if err := t.validateCondition(); err != nil {
+		return err
+	}
+
 	switch validator := runner.(type) {
 	case TaskValidator:
 		if err := validator.Validate(t.Args); err != nil {
@@ -94,6 +120,26 @@ func (t *Task) validateTasks(db database.ReadAccess) error {
 			return database.NewValidationErrorf("invalid task: %w", err)
 		}
 	default:
+	}
+
+	return nil
+}
+
+// validateCondition refuses a condition that cannot be read. A condition
+// that nothing can check is refused too: it is never stored unchecked.
+func (t *Task) validateCondition() error {
+	// Emptying a condition is having none.
+	t.Condition = strings.TrimSpace(t.Condition)
+	if t.Condition == "" {
+		return nil
+	}
+
+	if ConditionValidator == nil {
+		return database.NewValidationError("the task conditions cannot be checked")
+	}
+
+	if err := ConditionValidator(t.Condition); err != nil {
+		return database.WrapAsValidationError(err)
 	}
 
 	return nil

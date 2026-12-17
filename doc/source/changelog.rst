@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :feature:`567` Un traitement d'une règle peut porter une condition
+  d'exécution : il n'est exécuté que si elle est remplie pour le transfert,
+  sinon il est sauté. La condition est vérifiée à l'enregistrement de la règle
+  (voir :ref:`la référence <reference-tasks-conditions>`).
 * :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
   combinaison avec l'option de redémarrage des services. Les services sont
   maintenant redémarrés après que l'import lui-même soit complètement terminé,

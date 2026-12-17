@@ -1359,6 +1359,8 @@ func (h *Handlers) saveTask(w http.ResponseWriter, r *http.Request, form *taskFo
 	if edit {
 		version, done = versionOf(list), doneTaskUpdated
 		change = func(current []*model.Task) []*model.Task {
+			// The form does not hold the condition of the task: it stays.
+			task.Condition = current[place.rank].Condition
 			current[place.rank] = task
 
 			return current

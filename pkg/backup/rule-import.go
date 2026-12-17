@@ -229,11 +229,40 @@ func createLocalAccess(db database.ReadAccess, arr []string,
 	}, &account, nil
 }
 
+// warnOfRemovedConditions tells the operator which conditions the import is
+// about to remove: a file written without the conditions (by an older version,
+// or by a tool which does not know them) replaces the whole chain, and a task
+// which was conditional would then run on every transfer without a word.
+func warnOfRemovedConditions(logger *log.Logger, db database.Access, list []file.Task,
+	rule *model.Rule, chain model.Chain,
+) error {
+	var existing model.Tasks
+	if err := db.Select(&existing).Where("rule_id=? AND chain=? AND run_condition<>''",
+		rule.ID, chain).OrderBy("rank", true).Run(); err != nil {
+		return fmt.Errorf("failed to retrieve the %s-tasks of rule %q: %w", chain, rule.Name, err)
+	}
+
+	for _, old := range existing {
+		if rank := int(old.Rank); rank < len(list) && list[rank].Condition != "" {
+			continue
+		}
+
+		logger.Warningf("The import removes the condition of the %s task n°%d of rule %q: %s",
+			chain, old.Rank, rule.Name, old.Condition)
+	}
+
+	return nil
+}
+
 func importRuleTasks(logger *log.Logger, db database.Access, list []file.Task,
 	rule *model.Rule, chain model.Chain,
 ) error {
 	if list == nil {
 		return nil
+	}
+
+	if err := warnOfRemovedConditions(logger, db, list, rule, chain); err != nil {
+		return err
 	}
 
 	var task model.Task
@@ -248,6 +277,7 @@ func importRuleTasks(logger *log.Logger, db database.Access, list []file.Task,
 		task.Rank = int8(i)
 		task.Type = src.Type
 		task.Args = src.Args
+		task.Condition = src.Condition
 
 		// Create/Update
 		logger.Infof("Create task type %s at chain %s rank %d", task.Type, chain, i)

@@ -178,6 +178,10 @@ stockées dans un fichier en format JSON ou YAML. Ce fichier a la forme suivante
     * ``type`` (*string*) - Le type de traitement.
     * ``args`` (*object*) - Les arguments du traitement. Variable suivant le
       type de traitement (cf. :any:`traitements <reference-tasks>`).
+    * ``condition`` (*string*) - *Optionnel*. La condition d'exécution du
+      traitement (cf. :ref:`reference-tasks-conditions`). Un fichier d'import
+      qui ne la reprend pas retire la condition du traitement ; le journal
+      de l'import le signale par un avertissement.
 
   * ``post`` (*array*) - La liste des post-traitements de la règle. Voir la
     :any:`documentation <reference-tasks>` des traitements pour la liste des
@@ -187,6 +191,10 @@ stockées dans un fichier en format JSON ou YAML. Ce fichier a la forme suivante
     * ``type`` (*string*) - Le type de traitement.
     * ``args`` (*object*) - Les arguments du traitement. Variable suivant le
       type de traitement (cf. :any:`traitements <reference-tasks>`).
+    * ``condition`` (*string*) - *Optionnel*. La condition d'exécution du
+      traitement (cf. :ref:`reference-tasks-conditions`). Un fichier d'import
+      qui ne la reprend pas retire la condition du traitement ; le journal
+      de l'import le signale par un avertissement.
 
   * ``error`` (*array*) - La liste des traitements d'erreur de la règle. Voir
     la :any:`documentation<tasks/index>` des traitements pour la liste des
@@ -196,6 +204,10 @@ stockées dans un fichier en format JSON ou YAML. Ce fichier a la forme suivante
     * ``type`` (*string*) - Le type de traitement.
     * ``args`` (*object*) - Les arguments du traitement. Variable suivant le
       type de traitement (cf. :any:`traitements <reference-tasks>`).
+    * ``condition`` (*string*) - *Optionnel*. La condition d'exécution du
+      traitement (cf. :ref:`reference-tasks-conditions`). Un fichier d'import
+      qui ne la reprend pas retire la condition du traitement ; le journal
+      de l'import le signale par un avertissement.
 
 * ``users`` (*array*) - La liste des utilisateurs de l'interface d'administration
   de la gateway.

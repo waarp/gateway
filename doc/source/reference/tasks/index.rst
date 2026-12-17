@@ -5,12 +5,15 @@ Traitements
 ###########
 
 Lors de l'ajout d'une règle, les traitements de la règle doivent être fournis
-avec leurs arguments sous forme d'un objet JSON. Cet objet JSON contient 2
-attributs:
+avec leurs arguments sous forme d'un objet JSON. Cet objet JSON contient les
+attributs suivants :
 
 * ``type`` (*string*) - Le type de traitement (voir liste ci-dessous).
 * ``args`` (*object*) - Les arguments du traitement en format JSON. La structure
   de cet objet JSON dépend du type du traitement.
+* ``condition`` (*string*) - *Optionnel*. La condition d'exécution du
+  traitement (voir :ref:`reference-tasks-conditions`). Sans condition, le
+  traitement est toujours exécuté.
 
 **Exemple**
 
@@ -62,6 +65,99 @@ Liste des traitements
    updateconf
    chmod
 
+
+.. _reference-tasks-conditions:
+
+Conditions d'exécution
+======================
+
+Un traitement peut porter une condition : il n'est exécuté que si elle est
+remplie pour le transfert en cours. Quand elle ne l'est pas, le traitement est
+sauté et la chaîne continue avec le traitement suivant ; ce n'est pas une
+erreur.
+
+**Exemple** : supprimer le fichier seulement si c'est un fichier temporaire.
+
+.. code-block:: json
+
+   {
+     "type": "DELETE",
+     "condition": "glob(#TRUEFILENAME#, \"*.tmp\")"
+   }
+
+Une condition est une expression qui donne vrai ou faux. Elle compare les
+:ref:`marqueurs de substitution <reference-tasks-substitutions>` (y compris les
+infos de transfert ``#TI_<nom_de_clé>#``) à des valeurs.
+
+.. important::
+
+   Dans une condition, un marqueur s'écrit **sans guillemets** :
+   ``#TRUEFILENAME# == "a.csv"``, et non ``"#TRUEFILENAME#" == "a.csv"``. La
+   valeur du marqueur est lue comme une donnée du transfert ; elle n'est
+   jamais interprétée comme un morceau de l'expression.
+
+============================================== ====================================================
+Écriture                                       Signification
+============================================== ====================================================
+``==``, ``!=``                                 Égal, différent
+``<``, ``<=``, ``>``, ``>=``                   Comparaison de nombres ou de textes
+``and``, ``or``, ``not``, parenthèses          Combinaison de plusieurs comparaisons
+``contains``, ``startsWith``, ``endsWith``     Le texte contient, commence par, finit par
+``matches``                                    Le texte correspond à une expression régulière
+``in [..., ...]``                              La valeur est l'une de celles de la liste
+``glob(valeur, "motif")``                      Le texte correspond au motif (``*``, ``?``, ``[a-z]``)
+``len(valeur)``                                La longueur du texte
+``lower(valeur)``, ``upper(valeur)``           Le texte en minuscules, en majuscules
+``trim(valeur)``                               Le texte sans ses espaces de début et de fin
+``== nil``, ``!= nil``                         L'info de transfert est absente, présente
+============================================== ====================================================
+
+**Exemples**
+
+.. code-block:: text
+
+   #FILESIZE# > 1000000
+   #RULE# == "factures" and #FILEEXTENSION# in [".csv", ".txt"]
+   #TI_encodage# != nil and lower(#TI_encodage#) != "utf-8"
+   not (#TRUEFILENAME# matches "^tmp_.*")
+
+Les marqueurs ``#FILESIZE#`` et ``#TRANSFERID#`` sont des nombres : ils se
+comparent à un nombre (``#FILESIZE# > 1000``), pas à un texte. Une info de
+transfert garde le type avec lequel elle a été enregistrée (texte, nombre ou
+booléen). Les autres marqueurs sont des textes.
+
+La condition est vérifiée à l'enregistrement de la règle : une condition
+illisible, qui ne donne pas vrai ou faux, ou qui cite un marqueur inconnu est
+refusée avec un message qui dit quoi corriger. Une condition ne peut pas
+dépasser 1000 octets.
+
+Certaines erreurs ne peuvent être connues qu'au moment du transfert, par exemple
+la comparaison à un nombre d'une info de transfert absente ou qui contient un
+texte. Dans ce cas, le traitement n'est pas exécuté, le transfert passe en
+erreur, et le détail de l'erreur cite la condition. Pour une info de transfert
+qui peut manquer, tester d'abord sa présence :
+``#TI_lot# != nil and #TI_lot# > 3``.
+
+Dans les traitements d'erreur, une condition qui ne peut pas être calculée
+n'arrête pas la chaîne : le traitement est sauté, le journal le dit au niveau
+``ERROR``, et les traitements d'erreur suivants s'exécutent.
+
+Une condition ne contient pas de commentaire, et ne lit pas l'intérieur d'une
+valeur (un caractère par son rang, une partie du texte).
+
+Quand un traitement est sauté parce que sa condition n'est pas remplie, le
+journal le dit au niveau ``DEBUG``.
+
+.. warning::
+
+   Tout marqueur qui reprend un nom ou un chemin de fichier, une info de
+   transfert, une date du fichier d'origine, un message d'erreur ou
+   l'identifiant protocolaire du transfert porte une valeur que le partenaire
+   choisit ou influence ; selon le protocole, c'est aussi le cas de la taille
+   annoncée du fichier (``#FILESIZE#``). Un traitement de contrôle (analyse
+   antivirale, vérification de signature…) ne devrait donc être conditionné que
+   par une donnée que le partenaire ne choisit pas, comme la règle (``#RULE#``)
+   ou son identité authentifiée (``#REMOTEHOST#``, ``#REQUESTERHOST#``).
 
 .. _reference-tasks-substitutions:
 

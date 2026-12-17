@@ -155,14 +155,15 @@ func (h *Handlers) chainTasks(ruleID int64) (map[model.Chain][]*model.Task, erro
 var errChainChanged = errors.New("the chain changed since the page showed it")
 
 // versionOf is the state of a chain: a digest of its tasks in order, their
-// types and their arguments by name, each string after its length (no string
-// can end inside another one).
+// types, their conditions and their arguments by name, each string after its
+// length (no string can end inside another one).
 func versionOf(list []*model.Task) string {
 	digest := sha256.New()
 	write := func(text string) { digest.Write([]byte(strconv.Itoa(len(text)) + ":" + text)) }
 
 	for _, task := range list {
 		write(task.Type)
+		write(task.Condition)
 		write(strconv.Itoa(len(task.Args)))
 
 		for _, name := range slices.Sorted(maps.Keys(task.Args)) {
@@ -209,9 +210,7 @@ func (h *Handlers) modifyChain(ruleID int64, chain model.Chain, version string,
 		}
 
 		for i, task := range change(current) {
-			row := &model.Task{
-				RuleID: ruleID, Chain: chain, Rank: int8(i), Type: task.Type, Args: task.Args, //nolint:gosec // a rank
-			}
+			row := task.At(ruleID, chain, int8(i)) //nolint:gosec // a rank
 			if err := ses.Insert(row).Run(); err != nil {
 				return err
 			}
