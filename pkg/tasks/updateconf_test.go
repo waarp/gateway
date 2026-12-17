@@ -27,7 +27,7 @@ func TestUpdateConf(t *testing.T) {
 	t.Setenv(conf.ConfigDirEnvVar, root.Name())
 
 	var importedFile string
-	ImportData = func(_ database.Access, _ *log.Logger, file *UpdateconfFile) error {
+	ImportData = func(_ *database.DB, _ *log.Logger, file *UpdateconfFile) error {
 		importedFile = file.Name()
 
 		return nil

@@ -22,7 +22,7 @@ const (
 )
 
 //nolint:gochecknoglobals //init is needed here to avoid import cycle
-var ImportData func(database.Access, *log.Logger, *UpdateconfFile) error
+var ImportData func(*database.DB, *log.Logger, *UpdateconfFile) error
 
 var ErrUpdateconfEmptyFile = errors.New("zip file is empty")
 

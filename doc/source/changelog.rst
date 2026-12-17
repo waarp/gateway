@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
+  combinaison avec l'option de redémarrage des services. Les services sont
+  maintenant redémarrés après que l'import lui-même soit complètement terminé,
+  et activer l'option ne cause plus des imports partiels de configuration.
 * :bug:`936` Correction d'un bug de l'outil ``get-remote`` qui empêchait
   l'authentification par certificat TLS client.
 * :bug:`941` Correction d'une potentielle erreur d'overflow dans le calcul du

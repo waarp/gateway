@@ -15,9 +15,12 @@ import (
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
+	"code.waarp.fr/apps/gateway/gateway/pkg/filewatcher"
+	"code.waarp.fr/apps/gateway/gateway/pkg/gatewayd/services"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
+	"code.waarp.fr/apps/gateway/gateway/pkg/protocols"
 	"code.waarp.fr/apps/gateway/gateway/pkg/tasks"
 	"code.waarp.fr/apps/gateway/gateway/pkg/utils"
 )
@@ -26,7 +29,7 @@ var errDry = database.NewValidationError("dry run")
 
 //nolint:gochecknoinits //init is needed here
 func init() {
-	tasks.ImportData = func(db database.Access, logger *log.Logger, file *tasks.UpdateconfFile) error {
+	tasks.ImportData = func(db *database.DB, logger *log.Logger, file *tasks.UpdateconfFile) error {
 		data, warns, err := ParseData(file)
 		if err != nil {
 			return err
@@ -76,10 +79,16 @@ func ParseData(r importFile) (*file.Data, ConfWarnings, error) {
 }
 
 //nolint:gocognit,gocyclo,cyclop,funlen //function cannot realistically be split
-func Import(db database.Access, logger *log.Logger, data *file.Data, targets []string,
+func Import(db *database.DB, logger *log.Logger, data *file.Data, targets []string,
 	dry, reset, startServices bool,
 ) error {
 	const timeout = 10 * time.Minute
+
+	var (
+		importedServers []*model.LocalAgent
+		importedClients []*model.Client
+		importedFWs     []*model.FileWatcher
+	)
 
 	if err := db.TransactionWithTimeout(timeout, func(ses *database.Session) error {
 		if utils.ContainsOneOf(targets, "authorities", "all") {
@@ -95,7 +104,8 @@ func Import(db database.Access, logger *log.Logger, data *file.Data, targets []s
 		}
 
 		if utils.ContainsOneOf(targets, "clients", "all") {
-			if err := importClients(logger, ses, data.Clients, reset, startServices); err != nil {
+			var err error
+			if importedClients, err = importClients(logger, ses, data.Clients, reset); err != nil {
 				return err
 			}
 		}
@@ -107,7 +117,8 @@ func Import(db database.Access, logger *log.Logger, data *file.Data, targets []s
 		}
 
 		if utils.ContainsOneOf(targets, "servers", "all") {
-			if err := importLocalAgents(logger, ses, data.Locals, reset, startServices); err != nil {
+			var err error
+			if importedServers, err = importLocalAgents(logger, ses, data.Locals, reset); err != nil {
 				return err
 			}
 		}
@@ -143,7 +154,8 @@ func Import(db database.Access, logger *log.Logger, data *file.Data, targets []s
 		}
 
 		if utils.ContainsOneOf(targets, "filewatchers", "all") {
-			if err := importFilewatchers(logger, ses, data.Filewatchers, reset, startServices); err != nil {
+			var err error
+			if importedFWs, err = importFilewatchers(logger, ses, data.Filewatchers, reset); err != nil {
 				return err
 			}
 		}
@@ -159,6 +171,29 @@ func Import(db database.Access, logger *log.Logger, data *file.Data, targets []s
 		}
 
 		return fmt.Errorf("cannot import file: %w", err)
+	}
+
+	if startServices {
+		for _, client := range importedClients {
+			if err := restartService(db, services.Clients, client, client.Disabled,
+				protocols.MakeClient); err != nil {
+				return err
+			}
+		}
+		for _, server := range importedServers {
+			if err := restartService(db, services.Servers, server, server.Disabled,
+				protocols.MakeServer); err != nil {
+				return err
+			}
+		}
+		for _, fw := range importedFWs {
+			if err := restartService(db, filewatcher.Filewatchers, fw, fw.Disabled,
+				func(db *database.DB, fw *model.FileWatcher) (*filewatcher.Service, error) {
+					return filewatcher.NewFilewatcher(db, fw), nil
+				}); err != nil {
+				return err
+			}
+		}
 	}
 
 	return nil
