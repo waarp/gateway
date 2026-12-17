@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :support:`951` Interface Web : dans la liste des variables, les descriptions
+  sont alignées à droite. Le haut de page fixe ne masque plus la cible d'un
+  lien interne ni le champ qui prend le focus.
 * :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
   combinaison avec l'option de redémarrage des services. Les services sont
   maintenant redémarrés après que l'import lui-même soit complètement terminé,
