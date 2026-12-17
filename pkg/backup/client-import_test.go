@@ -14,6 +14,8 @@ import (
 func TestImportClients(t *testing.T) {
 	t.Parallel()
 
+	target := []string{"clients"}
+
 	Convey("Given a database", t, func(c C) {
 		db := database.TestDatabase(c)
 
@@ -52,10 +54,10 @@ func TestImportClients(t *testing.T) {
 					LocalAddress: "localhost:22222",
 				}
 
-				newClients := []file.Client{newClient, updatedClient}
+				data := &file.Data{Clients: []file.Client{newClient, updatedClient}}
 
 				Convey("When calling the importClients method", func() {
-					So(importClients(discard(), db, newClients, false, false), ShouldBeNil)
+					So(Import(db, discard(), data, target, false, false, false), ShouldBeNil)
 
 					var dbClients model.Clients
 					So(db.Select(&dbClients).OrderBy("id", true).Run(), ShouldBeNil)
@@ -96,7 +98,7 @@ func TestImportClients(t *testing.T) {
 				})
 
 				Convey("When calling the importLocals method with reset ON", func() {
-					So(importClients(discard(), db, newClients, true, false), ShouldBeNil)
+					So(Import(db, discard(), data, target, false, true, false), ShouldBeNil)
 
 					var dbClients model.Clients
 					So(db.Select(&dbClients).OrderBy("id", true).Run(), ShouldBeNil)

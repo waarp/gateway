@@ -10,15 +10,16 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database/dbtest"
+	"code.waarp.fr/apps/gateway/gateway/pkg/logging/logtest"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model/types"
-	"code.waarp.fr/apps/gateway/gateway/pkg/utils/testhelpers"
 )
 
 func TestFilewatcherImport(t *testing.T) {
 	t.Parallel()
 
-	logger := testhelpers.GetTestLogger(t)
+	logger := logtest.GetTestLogger(t)
+	target := []string{"filewatchers"}
 
 	const (
 		partnerName = "test_partner"
@@ -87,15 +88,17 @@ func TestFilewatcherImport(t *testing.T) {
 			Rule:             ruleName,
 			NoDuplicateCheck: true,
 		}
-		input := &file.FileWatchers{
-			Remote: []file.RemoteFilewatcher{remFw1},
+		input := &file.Data{
+			Filewatchers: &file.FileWatchers{
+				Remote: []file.RemoteFilewatcher{remFw1},
+			},
 		}
 
 		t.Run("With reset", func(t *testing.T) {
 			t.Parallel()
 			db, _, account, client, rule, _ := setup(t)
 
-			require.NoError(t, importFilewatchers(logger, db, input, true, false))
+			require.NoError(t, Import(db, logger, input, target, false, true, false))
 
 			var fws model.FileWatchers
 			require.NoError(t, db.Select(&fws).Eager().Run())
@@ -114,7 +117,7 @@ func TestFilewatcherImport(t *testing.T) {
 			t.Parallel()
 			db, _, account, client, rule, existing := setup(t)
 
-			require.NoError(t, importFilewatchers(logger, db, input, false, false))
+			require.NoError(t, Import(db, logger, input, target, false, false, false))
 
 			var fws model.FileWatchers
 			require.NoError(t, db.Select(&fws).Eager().OrderBy("id", true).Run())
@@ -151,7 +154,8 @@ func TestFilewatcherImport(t *testing.T) {
 
 		db, _, account, client, rule, _ := setup(t)
 
-		require.NoError(t, importFilewatchers(logger, db, input, true, false))
+		_, err := importFilewatchers(logger, db, input, true)
+		require.NoError(t, err)
 
 		var fws model.FileWatchers
 		require.NoError(t, db.Select(&fws).Eager().Run())

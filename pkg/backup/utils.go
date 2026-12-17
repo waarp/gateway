@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"fmt"
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
@@ -83,29 +84,37 @@ func isR66(proto string) bool {
 	return proto == r66 || proto == r66TLS
 }
 
+type dbService interface {
+	database.Table
+	database.Identifier
+	database.Namer
+}
+
 //nolint:wrapcheck // wrapping errors adds nothing here
-func restartService[O database.Identifier, S services.Service](list services.ServiceMap[O, S],
-	obj O, disabled bool, mkService func() (S, error),
+func restartService[O dbService, S services.Service](db *database.DB,
+	list services.ServiceMap[O, S], obj O, disabled bool, mkService func(*database.DB, O) (S, error),
 ) error {
 	// Service already exists: restart if running, otherwise leave as is.
 	state, exists := list.State(obj)
 	if state == utils.StateRunning {
-		return list.Restart(context.Background(), obj)
+		if err := list.Restart(context.Background(), obj); err != nil {
+			return fmt.Errorf("failed to restart %s %q: %w", obj.Appellation(), obj.GetName(), err)
+		}
 	} else if exists {
 		return nil
 	}
 
 	// Service does not exist: add to list and start if not disabled.
-	service, servErr := mkService()
+	service, servErr := mkService(db, obj)
 	if servErr != nil {
-		return servErr
+		return fmt.Errorf("failed to instantiate %s %q: %w", obj.Appellation(), obj.GetName(), servErr)
 	}
 
 	list.Add(obj, service)
 	if !disabled {
-		_, err := list.Start(obj)
-
-		return err
+		if _, err := list.Start(obj); err != nil {
+			return fmt.Errorf("failed to start %s %q: %w", obj.Appellation(), obj.GetName(), err)
+		}
 	}
 
 	return nil

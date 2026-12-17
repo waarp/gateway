@@ -5,29 +5,29 @@ import (
 
 	"code.waarp.fr/apps/gateway/gateway/pkg/backup/file"
 	"code.waarp.fr/apps/gateway/gateway/pkg/database"
-	"code.waarp.fr/apps/gateway/gateway/pkg/gatewayd/services"
 	"code.waarp.fr/apps/gateway/gateway/pkg/logging/log"
 	"code.waarp.fr/apps/gateway/gateway/pkg/model"
-	"code.waarp.fr/apps/gateway/gateway/pkg/protocols"
 	"code.waarp.fr/apps/gateway/gateway/pkg/utils"
 )
 
 //nolint:funlen // splitting the function would add complexity
 func importLocalAgents(logger *log.Logger, db database.Access, list []file.LocalAgent,
-	reset, restart bool,
-) error {
+	reset bool,
+) ([]*model.LocalAgent, error) {
 	if reset {
 		var servers model.LocalAgents
 		if err := db.Select(&servers).Run(); err != nil {
-			return fmt.Errorf("failed to retrieve existing servers: %w", err)
+			return nil, fmt.Errorf("failed to retrieve existing servers: %w", err)
 		}
 
 		for _, server := range servers {
 			if err := db.Delete(server).Run(); err != nil {
-				return fmt.Errorf("failed to delete server %q: %w", server.Name, err)
+				return nil, fmt.Errorf("failed to delete server %q: %w", server.Name, err)
 			}
 		}
 	}
+
+	imported := make([]*model.LocalAgent, 0, len(list))
 
 	for i := range list {
 		src := &list[i]
@@ -39,7 +39,7 @@ func importLocalAgents(logger *log.Logger, db database.Access, list []file.Local
 		if err := db.Get(&agent, "name=?", src.Name).Run(); database.IsNotFound(err) {
 			exists = false
 		} else if err != nil {
-			return fmt.Errorf("failed to retrieve server %q: %w", src.Name, err)
+			return nil, fmt.Errorf("failed to retrieve server %q: %w", src.Name, err)
 		}
 
 		// Populate
@@ -54,7 +54,7 @@ func importLocalAgents(logger *log.Logger, db database.Access, list []file.Local
 		agent.Owner = ""
 
 		if err := agent.Address.Set(src.Address); err != nil {
-			return database.NewValidationError(err.Error())
+			return nil, database.NewValidationError(err.Error())
 		}
 
 		checkLocalAgentDeprecatedFields(logger, &agent, src)
@@ -71,30 +71,25 @@ func importLocalAgents(logger *log.Logger, db database.Access, list []file.Local
 		}
 
 		if dbErr != nil {
-			return fmt.Errorf("failed to import server %q: %w", agent.Name, dbErr)
+			return nil, fmt.Errorf("failed to import server %q: %w", agent.Name, dbErr)
 		}
 
 		if err := importCerts(logger, db, src.Certificates, &agent); err != nil {
-			return err
+			return nil, err
 		}
 
 		if err := credentialsImport(logger, db, src.Credentials, &agent); err != nil {
-			return err
+			return nil, err
 		}
 
 		if err := importLocalAccounts(logger, db, src.Accounts, &agent); err != nil {
-			return err
+			return nil, err
 		}
 
-		if restart {
-			return restartService(services.Servers, &agent, agent.Disabled,
-				func() (services.Server, error) {
-					return protocols.MakeServer(db.AsDB(), &agent)
-				})
-		}
+		imported = append(imported, &agent)
 	}
 
-	return nil
+	return imported, nil
 }
 
 func checkLocalAgentDeprecatedFields(logger *log.Logger, agent *model.LocalAgent,

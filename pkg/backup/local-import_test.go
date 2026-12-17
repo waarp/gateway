@@ -26,6 +26,8 @@ import (
 func TestImportLocalAgents(t *testing.T) {
 	t.Parallel()
 
+	target := []string{"servers"}
+
 	setup := func(tb testing.TB) (*database.DB, *log.Logger, *model.LocalAgent, *model.LocalAgent) {
 		tb.Helper()
 
@@ -74,10 +76,10 @@ func TestImportLocalAgents(t *testing.T) {
 				},
 			},
 		}
-		newServers := []LocalAgent{newServer}
+		data := &Data{Locals: []LocalAgent{newServer}}
 
 		t.Run("No reset", func(t *testing.T) {
-			require.NoError(t, importLocalAgents(logger, db, newServers, false, true))
+			require.NoError(t, Import(db, logger, data, target, false, false, true))
 
 			var dbAgents model.LocalAgents
 			require.NoError(t, db.Select(&dbAgents).OrderBy("id", true).Run())
@@ -110,7 +112,7 @@ func TestImportLocalAgents(t *testing.T) {
 		})
 
 		t.Run("With reset", func(t *testing.T) {
-			require.NoError(t, importLocalAgents(logger, db, newServers, true, false))
+			require.NoError(t, Import(db, logger, data, target, false, true, false))
 
 			var dbAgents model.LocalAgents
 			require.NoError(t, db.Select(&dbAgents).OrderBy("id", true).Run())
@@ -146,9 +148,9 @@ func TestImportLocalAgents(t *testing.T) {
 				},
 			},
 		}
-		agents := []LocalAgent{updatedAgent}
+		data := &Data{Locals: []LocalAgent{updatedAgent}}
 
-		require.NoError(t, importLocalAgents(logger, db, agents, false, true))
+		require.NoError(t, Import(db, logger, data, target, false, false, true))
 
 		var dbAgents model.LocalAgents
 		require.NoError(t, db.Select(&dbAgents).OrderBy("id", true).All().Run())
