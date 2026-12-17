@@ -125,12 +125,21 @@ func (t *Task) validateTasks(db database.ReadAccess) error {
 	return nil
 }
 
-// validateCondition refuses a condition that cannot be read. A condition
-// that nothing can check is refused too: it is never stored unchecked.
+// validateCondition refuses a condition that cannot be read; the spaces
+// around a condition are not kept (emptying a condition is having none).
 func (t *Task) validateCondition() error {
-	// Emptying a condition is having none.
 	t.Condition = strings.TrimSpace(t.Condition)
-	if t.Condition == "" {
+
+	return CheckCondition(t.Condition)
+}
+
+// CheckCondition tells whether a task may hold a condition, the spaces around
+// it removed (nil when it may; an empty one is having none). A condition that
+// nothing can check is refused: it is never stored unchecked. The refusal is
+// a validation error, the one of the task that would hold it.
+func CheckCondition(condition string) error {
+	condition = strings.TrimSpace(condition)
+	if condition == "" {
 		return nil
 	}
 
@@ -138,7 +147,7 @@ func (t *Task) validateCondition() error {
 		return database.NewValidationError("the task conditions cannot be checked")
 	}
 
-	if err := ConditionValidator(t.Condition); err != nil {
+	if err := ConditionValidator(condition); err != nil {
 		return database.WrapAsValidationError(err)
 	}
 

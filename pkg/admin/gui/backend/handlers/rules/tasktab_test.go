@@ -558,7 +558,7 @@ func TestTaskEdit(t *testing.T) {
 		body = s.get(t, permWrite, path(s.orders, "/tasks/error/0/edit")).Body.String()
 		assert.Contains(t, body, `name="info_name" value="lot"`, "the SETINFO keys as rows")
 		assert.Contains(t, body, `name="info_name" value="vide"`)
-		assert.NotContains(t, body, "</textarea>", "no text area")
+		assert.Equal(t, 1, strings.Count(body, "</textarea>"), "no text area but the one of the condition")
 
 		assert.Equal(t, http.StatusNotFound, s.get(t, permWrite, path(s.orders, "/tasks/post/3/edit")).Code)
 	})

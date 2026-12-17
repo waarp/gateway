@@ -2364,6 +2364,15 @@ rules:
     refused: The task was not saved.
     refused_text: Correct the fields marked below.
     refused_product: "The gateway refuses the task: {cause}"
+    condition:
+      title: Execution condition
+      label: Condition
+      none: No condition
+      none_hint: "The task runs on every transfer. Unticked, it only runs when the condition typed is met."
+      required: "Type the condition, or tick “No condition”."
+      badge: Conditional
+      hint: "A condition not met skips the task; the chain goes on. Example: #FILESIZE# > 1000000. Type # to choose a variable."
+      refused: "The gateway refuses the condition: {cause}"
     error:
       required: This field is required.
       json: "Give a JSON object, for instance {\"batch\": \"A\"}."

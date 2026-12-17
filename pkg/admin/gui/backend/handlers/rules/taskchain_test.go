@@ -164,26 +164,3 @@ func TestChainChangeKeepsTheConditionsOfItsTasks(t *testing.T) {
 	assert.Empty(t, after[0].Condition)
 	assert.Equal(t, condition, after[1].Condition)
 }
-
-func TestTaskEditKeepsTheConditionOfTheTask(t *testing.T) {
-	t.Parallel()
-
-	s := newSuite(t)
-	s.fixtures(t)
-
-	const condition = `glob(#TRUEFILENAME#, "*.tmp")`
-
-	rule := s.orders
-	require.NoError(t, s.db.Insert(&model.Task{
-		RuleID: rule.ID, Chain: model.ChainPre, Type: tasks.Copy, Args: map[string]string{"path": "/a"},
-		Condition: condition,
-	}).Run())
-
-	rec := s.post(t, permWrite, s.at(t, rule, model.ChainPre, "pre", 0, "/edit"), url.Values{"copy.path": {"/b"}})
-	require.Equal(t, http.StatusSeeOther, rec.Code)
-
-	got := s.chain(t, rule, model.ChainPre)
-	require.Len(t, got, 1)
-	assert.Equal(t, "/b", got[0].Args["path"])
-	assert.Equal(t, condition, got[0].Condition, "a form which does not show the condition does not remove it")
-}

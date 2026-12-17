@@ -2365,6 +2365,15 @@ rules:
     refused: La tâche n'a pas été enregistrée.
     refused_text: Corrigez les champs signalés ci-dessous.
     refused_product: "La passerelle refuse la tâche : {cause}"
+    condition:
+      title: Condition d'exécution
+      label: Condition
+      none: Sans condition
+      none_hint: "La tâche s'exécute à chaque transfert. Décochée, elle ne s'exécute que si la condition saisie est remplie."
+      required: "Saisissez la condition, ou cochez « Sans condition »."
+      badge: Sous condition
+      hint: "Une condition non remplie saute la tâche ; la chaîne continue. Exemple : #FILESIZE# > 1000000. Tapez # pour choisir une variable."
+      refused: "La passerelle refuse la condition : {cause}"
     error:
       required: Ce champ est obligatoire.
       json: "Indiquez un objet JSON, par exemple {\"lot\": \"A\"}."

@@ -82,3 +82,36 @@ func TestTaskAtKeepsWhatTheTaskDoes(t *testing.T) {
 	}, moved)
 	assert.Equal(t, int8(3), task.Rank, "the task itself is left as it was")
 }
+
+func TestCheckConditionIsTheRuleOfTheTask(t *testing.T) {
+	// Not parallel: the test sets the validator of the conditions.
+	previous := ConditionValidator
+	t.Cleanup(func() { ConditionValidator = previous })
+
+	var read []string
+
+	ConditionValidator = func(condition string) error {
+		read = append(read, condition)
+		if condition == "bad" {
+			return errTestCondition
+		}
+
+		return nil
+	}
+
+	require.NoError(t, CheckCondition(""), "no condition")
+	require.NoError(t, CheckCondition(" \t\n"), "emptying a condition is having none")
+	require.NoError(t, CheckCondition(" good\n"))
+	assert.Equal(t, []string{"good"}, read, "the condition is checked without the spaces around it")
+
+	var validation *database.ValidationError
+
+	err := CheckCondition("bad")
+	require.ErrorAs(t, err, &validation, "the refusal of a task that holds it")
+	assert.Contains(t, err.Error(), "unreadable condition")
+
+	ConditionValidator = nil
+
+	require.ErrorAs(t, CheckCondition("good"), &validation, "a condition that nothing can check is refused")
+	require.NoError(t, CheckCondition(""))
+}

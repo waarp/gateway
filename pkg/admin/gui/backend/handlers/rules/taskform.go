@@ -199,11 +199,49 @@ type taskFormData struct {
 	TypeTip   string // the type of a task edited: its label and what it does
 	Blocks    []typeBlock
 	Infos     *infosView
+	Condition conditionView
 	Vars      gui.VarListProps // the variables list the substituted fields offer
 	Required  bool             // a field is required: the form says what the star means
 	Unknown   string           // the arguments kept as they are
 	HasErrors bool
 	Refused   string
+}
+
+// conditionView is the condition of the task as the form holds it: none (its
+// box ticked, the default), or its text; and why the gateway refuses it.
+type conditionView struct {
+	None  bool
+	Value string
+	Error string
+}
+
+// storedCondition is what the form shows of the condition of a stored task.
+func storedCondition(condition string) conditionView {
+	return conditionView{None: condition == "", Value: condition}
+}
+
+// conditionOf reads the condition a form sends: none when its box is ticked
+// (the text typed kept for the page, a browser without JavaScript sending it
+// too), its text otherwise, with the line ends the gateway stores (a browser
+// sends a text area with CRLF). It also says whether the form holds the
+// condition: a client which sends neither field does not know it, and the
+// task keeps its own.
+func conditionOf(values url.Values) (condition conditionView, held bool) {
+	text, typed := values[fieldCondition]
+
+	var value string
+	if typed && len(text) > 0 {
+		value = strings.ReplaceAll(text[0], "\r\n", "\n")
+	}
+
+	switch {
+	case values.Get(fieldNoCondition) == trueValue:
+		return conditionView{None: true, Value: value}, true
+	case typed:
+		return conditionView{Value: value}, true
+	default:
+		return conditionView{None: true}, false
+	}
 }
 
 // taskInput is what the form holds for the type chosen: the values of its
@@ -1196,7 +1234,8 @@ func (h *Handlers) taskForm(w http.ResponseWriter, r *http.Request, edit, post b
 }
 
 // newTaskForm is the page of a new task, or of the task edited (its type and
-// its arguments stored), the type posted or asked (?type=) otherwise.
+// its arguments stored), the type posted or asked (?type=) otherwise; its
+// condition is the one the form sends, or the one stored when it sends none.
 func newTaskForm(translate gui.Translator, r *http.Request, place *taskPlace, list []*model.Task, edit, post bool,
 ) (*taskFormData, map[string]string) {
 	carried := ret(r)
@@ -1215,12 +1254,19 @@ func newTaskForm(translate gui.Translator, r *http.Request, place *taskPlace, li
 		form.Type = list[place.rank].Type
 		form.Title = translate("rules.tasks.edit_title", "n", place.rank+1, "chain", chain)
 		form.Action = withRet(withVersion(taskURL(place.ruleID, place.slug, place.rank, "/edit"), versionOf(list)), carried)
+		form.Condition = storedCondition(list[place.rank].Condition)
+
+		if posted, held := conditionOf(r.PostForm); post && held {
+			form.Condition = posted
+		}
 
 		return form, list[place.rank].Args
 	case post:
 		form.Type = r.PostFormValue(fieldType)
+		form.Condition, _ = conditionOf(r.PostForm)
 	default:
 		form.Type = r.URL.Query().Get(fieldType)
+		form.Condition, _ = conditionOf(r.URL.Query())
 	}
 
 	return form, nil
@@ -1328,14 +1374,20 @@ func (h *Handlers) taskPage(translate gui.Translator, form *taskFormData,
 // the tab says it changed); it answers whether the page was answered (a
 // redirection to the tab, or an internal error), and what the form holds
 // otherwise. A refusal of the product goes under the field it names, or in
-// the banner.
+// the banner; a condition the gateway cannot read is refused under its field.
 func (h *Handlers) saveTask(w http.ResponseWriter, r *http.Request, form *taskFormData, spec *taskSpec,
 	stored map[string]string, place *taskPlace, list []*model.Task, edit bool,
 ) (bool, *taskInput) {
 	translate := h.shell.Translator(r)
 
+	var condition string // the model removes the spaces around it
+	if !form.Condition.None {
+		condition = form.Condition.Value
+		form.Condition.Error = conditionError(translate, condition)
+	}
+
 	args, input, valid := readArgs(translate, r, spec, stored)
-	if !valid {
+	if !valid || form.Condition.Error != "" {
 		return false, input
 	}
 
@@ -1352,15 +1404,13 @@ func (h *Handlers) saveTask(w http.ResponseWriter, r *http.Request, form *taskFo
 		}
 	}
 
-	task := &model.Task{Type: spec.Type, Args: args}
+	task := &model.Task{Type: spec.Type, Args: args, Condition: condition}
 	version, done := "", doneTaskAdded
 	change := func(current []*model.Task) []*model.Task { return append(current, task) }
 
 	if edit {
 		version, done = versionOf(list), doneTaskUpdated
 		change = func(current []*model.Task) []*model.Task {
-			// The form does not hold the condition of the task: it stays.
-			task.Condition = current[place.rank].Condition
 			current[place.rank] = task
 
 			return current
@@ -1388,6 +1438,22 @@ func (h *Handlers) saveTask(w http.ResponseWriter, r *http.Request, form *taskFo
 
 		return true, nil
 	}
+}
+
+// conditionError says why the condition of a task whose box "No condition" is
+// not ticked cannot be saved ("" when it can): it is empty, or the task cannot
+// hold it (the rule of the model, asked before the task is saved, for its
+// refusal to go under its field).
+func conditionError(translate gui.Translator, condition string) string {
+	if strings.TrimSpace(condition) == "" {
+		return translate("rules.tasks.condition.required")
+	}
+
+	if err := model.CheckCondition(condition); err != nil {
+		return translate("rules.tasks.condition.refused", "cause", err.Error())
+	}
+
+	return ""
 }
 
 // refuse puts the refusal of the product under the field it names (an

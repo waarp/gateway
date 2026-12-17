@@ -285,6 +285,19 @@ Gateway contrôle ensuite la tâche (un jeu de caractères, une clé, un
 partenaire qu'elle ne connaît pas) et son refus s'affiche sur la page, sans
 rien enregistrer.
 
+**Condition d'exécution.** La dernière carte de la page d'une tâche, quel que
+soit son type, porte sa condition. La case *Sans condition*, cochée par
+défaut, dit que la tâche s'exécute à chaque transfert. Décochée, elle fait
+apparaître le champ de la condition : la tâche ne s'exécute alors que si la
+condition est remplie pour le transfert, sinon elle est sautée et la chaîne
+continue. La condition s'écrit avec les variables des tâches (taper ``#`` pour
+les choisir), par exemple ``#FILESIZE# > 1000000`` ; son langage est décrit
+dans :ref:`la référence <reference-tasks-conditions>`. Une condition vide, ou
+que la Gateway ne sait pas lire, est refusée sous le champ, sans rien
+enregistrer ; cocher de nouveau la case retire la condition. Dans l'onglet, une
+tâche qui a une condition est marquée *Sous condition* dès la carte pliée, et
+sa condition se lit en tête de ses paramètres.
+
 **Modifier une tâche.** Le menu « ⋯ » d'une tâche mène à sa page de
 modification. Son type ne change pas : pour un autre type, supprimer la tâche
 et en ajouter une. Les paramètres que l'écran ne connaît pas (posés par l'API

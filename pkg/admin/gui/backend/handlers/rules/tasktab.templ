@@ -106,12 +106,16 @@ templ chainBlock(c chainView) {
 }
 
 // taskName: the name of a task in its chain, its type, with what the folded
-// task must say: a type this screen does not know, an object the gateway no
-// longer has.
+// task must say: its condition, a type this screen does not know, an object
+// the gateway no longer has.
 templ taskName(r taskRow) {
 	<strong class="rules-taskname">{ r.Code }</strong>
 	if r.Meta != "" {
 		<span class="rules-taskmeta">{ r.Meta }</span>
+	}
+	if r.Conditional {
+		{ " " }
+		<span class="w-badge w-badge--neutral rules-conditional">{ gui.T(ctx, "rules.tasks.condition.badge") }</span>
 	}
 	if r.Unknown {
 		{ " " }
@@ -145,7 +149,8 @@ templ argList(args []argView) {
 
 // taskFormView: the page of a task, one page: the type (a new task: a list
 // by family, whose choice shows the cards of its parameters; a task edited:
-// its type in reading), then the cards of the type, then "Cancel" and "Save".
+// its type in reading), then the cards of the type, the card of its condition,
+// then "Cancel" and "Save".
 templ taskFormView(d *taskFormData) {
 	<div class="w-page-header">
 		<div class="w-page-header__text">
@@ -176,9 +181,49 @@ templ taskFormView(d *taskFormData) {
 					@typePart(b, b.After)
 				}
 			}
+			@conditionCard(d.Condition)
 		</div>
 		@gui.FormActions(gui.FormActionsProps{CancelURL: d.CancelURL, Required: d.Required, Title: d.Title})
 	</form>
+}
+
+// conditionCard: the condition of the task, whatever its type: the last card,
+// open. Its box "No condition", ticked by default, says the task runs on every
+// transfer; unticked, it shows the field of the condition (data-switch of the
+// kit; without JavaScript both show, and the server reads the box first). The
+// field offers the variables list, a condition being written with them.
+templ conditionCard(c conditionView) {
+	<details class="w-card w-card--fold rules-condition" open>
+		<summary>
+			@gui.Icon("chevron-right")
+			<h2 class="w-card__title">{ gui.T(ctx, "rules.tasks.condition.title") }</h2>
+		</summary>
+		<div class="w-card__body">
+			<div class="w-field">
+				<label class="w-check"><input type="checkbox" id={ fieldNoCondition } name={ fieldNoCondition } value={ trueValue } checked?={ c.None } data-switch={ fieldNoCondition } aria-describedby={ fieldNoCondition + "-h" }/> <span>{ gui.T(ctx, "rules.tasks.condition.none") }</span></label>
+				@protoform.Message(fieldNoCondition+"-h", "", gui.T(ctx, "rules.tasks.condition.none_hint"))
+			</div>
+			<fieldset class="w-fieldset w-fieldset--wide rules-switched" data-case="off" data-of={ fieldNoCondition }>
+				<div class={ "w-field", templ.KV("is-invalid", c.Error != "") }>
+					<label class="w-field__label" for={ fieldCondition }>{ gui.T(ctx, "rules.tasks.condition.label") }@argMark(true, false)</label>
+					<textarea
+						class="w-textarea w-mono"
+						id={ fieldCondition }
+						name={ fieldCondition }
+						rows="2"
+						spellcheck="false"
+						data-vars={ varlist.ListID }
+						required
+						aria-describedby={ fieldCondition + "-h" }
+						if c.Error != "" {
+							aria-invalid="true"
+						}
+					>{ c.Value }</textarea>
+					@protoform.Message(fieldCondition+"-h", c.Error, gui.T(ctx, "rules.tasks.condition.hint"))
+				</div>
+			</fieldset>
+		</div>
+	</details>
 }
 
 // taskFormHead: what the page of a task loads besides the kit: the list to

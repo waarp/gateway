@@ -43,6 +43,11 @@ const (
 	fieldType = "type"
 	argPrefix = "arg_"
 
+	// The fields of the condition of a task (its arguments are named after
+	// their type: "copy.path"): its box "No condition", and its text.
+	fieldNoCondition = "condition_none"
+	fieldCondition   = "condition"
+
 	// The rule of the former tasks page, in its address.
 	formerRuleParam = "ruleID"
 
@@ -307,11 +312,12 @@ func (l *lookup) missing(translate gui.Translator, arg *argSpec, view *argView) 
 	}
 }
 
-// argsOf says the arguments of a task in words: those of its description in
-// its order (a ticked box as "Yes", or as its mode, a duration asked in
-// seconds in seconds, a choice by its label, a missing object
-// marked when look is given), then the others by name as they are (the keys
-// of a SETINFO task among them).
+// argsOf says the condition and the arguments of a task in words: its
+// condition first, then the arguments of its description in their order (a
+// ticked box as "Yes", or as its mode, a duration asked in seconds in
+// seconds, a choice by its label, a missing object marked when look is
+// given), then the others by name as they are (the keys of a SETINFO task
+// among them).
 func argsOf(translate gui.Translator, task *model.Task, look *lookup) (views []argView, meta string) {
 	spec := specOf(task.Type)
 	known := set.Of[string]()
@@ -320,6 +326,10 @@ func argsOf(translate gui.Translator, task *model.Task, look *lookup) (views []a
 		out     []argView
 		summary []string
 	)
+
+	if task.Condition != "" {
+		out = append(out, argView{Label: translate("rules.tasks.condition.title"), Value: task.Condition})
+	}
 
 	if spec != nil {
 		for arg := range spec.args() {
@@ -397,8 +407,10 @@ type taskRow struct {
 	Missing bool   // an object the task names that the gateway no longer has
 	Tip     string // the label and what the task does, in its tooltip
 	Unknown bool
-	Args    []argView
-	Actions []gui.Action
+	// The task has a condition: it is said on the folded task.
+	Conditional bool
+	Args        []argView
+	Actions     []gui.Action
 }
 
 type chainView struct {
@@ -477,6 +489,7 @@ func (h *Handlers) TasksTab(w http.ResponseWriter, r *http.Request) {
 			row := taskRow{
 				ID: slug + "-" + strconv.Itoa(i), Rank: i + 1, Label: typeLabel(translate, task.Type),
 				Code: task.Type, Meta: meta, Unknown: specOf(task.Type) == nil, Args: args,
+				Conditional: task.Condition != "",
 			}
 
 			row.Missing = slices.ContainsFunc(row.Args, func(a argView) bool { return a.Missing })
