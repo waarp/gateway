@@ -96,21 +96,138 @@ infos de transfert ``#TI_<nom_de_clé>#``) à des valeurs.
    valeur du marqueur est lue comme une donnée du transfert ; elle n'est
    jamais interprétée comme un morceau de l'expression.
 
-============================================== ====================================================
-Écriture                                       Signification
-============================================== ====================================================
-``==``, ``!=``                                 Égal, différent
-``<``, ``<=``, ``>``, ``>=``                   Comparaison de nombres ou de textes
-``and``, ``or``, ``not``, parenthèses          Combinaison de plusieurs comparaisons
-``contains``, ``startsWith``, ``endsWith``     Le texte contient, commence par, finit par
-``matches``                                    Le texte correspond à une expression régulière
-``in [..., ...]``                              La valeur est l'une de celles de la liste
-``glob(valeur, "motif")``                      Le texte correspond au motif (``*``, ``?``, ``[a-z]``)
-``len(valeur)``                                La longueur du texte
-``lower(valeur)``, ``upper(valeur)``           Le texte en minuscules, en majuscules
-``trim(valeur)``                               Le texte sans ses espaces de début et de fin
-``== nil``, ``!= nil``                         L'info de transfert est absente, présente
-============================================== ====================================================
+**Valeurs**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Écriture
+     - Signification
+   * - ``#MARQUEUR#``, ``#TI_<nom_de_clé>#``
+     - La valeur d'un marqueur, écrite sans guillemets
+   * - ``"texte"``, ``'texte'``
+     - Un texte ; ``\"``, ``\'``, ``\\`` et ``\n`` s'y écrivent avec une barre
+       oblique inverse
+   * - ```texte```
+     - Un texte entre accents graves, pris tel quel, sur une ou plusieurs
+       lignes : commode pour une expression régulière (```\d{8}```)
+   * - ``1000``, ``1_000``, ``1.5``, ``1e6``, ``0x1F``
+     - Un nombre
+   * - ``true``, ``false``
+     - Vrai, faux
+   * - ``nil``
+     - Aucune valeur : une info de transfert absente
+   * - ``["a", "b"]``
+     - Une liste, pour ``in``
+
+**Opérateurs et fonctions**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Écriture
+     - Signification
+   * - ``==``, ``!=``
+     - Égal, différent
+   * - ``<``, ``<=``, ``>``, ``>=``
+     - Comparaison de nombres, ou de textes caractère par caractère (les
+       majuscules avant les minuscules)
+   * - ``and`` ou ``&&``
+     - Les deux conditions sont remplies
+   * - ``or`` ou ``||``
+     - L'une des conditions au moins est remplie
+   * - ``not`` ou ``!``
+     - La condition qui suit n'est pas remplie (voir l'ordre de priorité)
+   * - ``( … )``
+     - Regroupe ce qui se calcule d'abord
+   * - ``contains``, ``startsWith``, ``endsWith``
+     - Le texte contient, commence par, finit par
+   * - ``matches``
+     - Le texte correspond à une expression régulière (syntaxe RE2 de Go ;
+       ``(?i)`` en tête du motif ignore la casse)
+   * - ``in [..., ...]``
+     - La valeur est l'une de celles de la liste
+   * - ``not in``, ``not contains``, ``not startsWith``, ``not endsWith``,
+       ``not matches``
+     - Le contraire de l'opérateur
+   * - ``+``, ``-``, ``*``, ``/``, ``%``
+     - Addition, soustraction, multiplication, division, reste de la
+       division ; ``+`` met aussi deux textes bout à bout
+   * - ``**`` ou ``^``
+     - Puissance
+   * - ``(valeur ?? défaut)``
+     - La valeur, ou le défaut quand elle est absente (info de transfert
+       manquante) ; suivie d'un autre opérateur, elle se met entre parenthèses
+   * - ``condition ? a : b``, ``if condition { a } else { b }``
+     - ``a`` si la condition est remplie, ``b`` sinon
+   * - ``glob(valeur, "motif")``
+     - Le texte correspond au motif : ``*`` pour une suite de caractères,
+       ``?`` pour un caractère, ``[a-z]`` pour un caractère de l'intervalle ;
+       ``*`` et ``?`` ne franchissent pas un ``/``
+   * - ``len(valeur)``
+     - La longueur du texte
+   * - ``lower(valeur)``, ``upper(valeur)``
+     - Le texte en minuscules, en majuscules
+   * - ``trim(valeur)``
+     - Le texte sans ses espaces de début et de fin
+   * - ``valeur | fonction()``
+     - Une autre écriture de ``fonction(valeur)``, qui s'applique à tout ce qui
+       la précède : ``#RULE# | lower() == "factures"``
+   * - ``== nil``, ``!= nil``
+     - L'info de transfert est absente, présente
+
+**Ordre de priorité**
+
+Sans parenthèses, les opérateurs se calculent dans l'ordre suivant, du premier
+au dernier ; à rang égal, de gauche à droite. Dans le doute, des parenthèses
+rendent l'ordre explicite.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 8 47 45
+
+   * - Rang
+     - Opérateurs
+     - À savoir
+   * - 1
+     - ``??``
+     - Suivi d'un autre opérateur, se met entre parenthèses :
+       ``(#TI_lot# ?? "") != ""``
+   * - 2
+     - ``**``, ``^``
+     - De droite à gauche : ``2 ** 3 ** 2`` vaut ``2 ** 9``
+   * - 3
+     - ``-`` et ``+`` devant une valeur
+     - ``-2 ** 2`` vaut ``-4``
+   * - 4
+     - ``*``, ``/``, ``%``
+     -
+   * - 5
+     - ``not``, ``!``
+     - Ne portent que sur la valeur qui suit : écrire
+       ``not (#RULE# == "a")`` ; ``not #RULE# == "a"`` est refusé
+   * - 6
+     - ``+``, ``-``
+     -
+   * - 7
+     - ``==``, ``!=``, ``<``, ``<=``, ``>``, ``>=``, ``in``, ``matches``,
+       ``contains``, ``startsWith``, ``endsWith`` et leurs formes en ``not``
+     -
+   * - 8
+     - ``and``, ``&&``
+     - ``a or b and c`` se lit ``a or (b and c)``
+   * - 9
+     - ``or``, ``||``
+     -
+   * - 10
+     - ``|``
+     - S'applique à tout ce qui précède : ``#RULE# == "a" | lower()`` est
+       refusé
+   * - 11
+     - ``? :``, ``if … else``
+     - Se calcule en dernier
 
 **Exemples**
 
@@ -120,6 +237,13 @@ infos de transfert ``#TI_<nom_de_clé>#``) à des valeurs.
    #RULE# == "factures" and #FILEEXTENSION# in [".csv", ".txt"]
    #TI_encodage# != nil and lower(#TI_encodage#) != "utf-8"
    not (#TRUEFILENAME# matches "^tmp_.*")
+   #TRUEFILENAME# matches `^\d{8}_.*\.csv$`
+   (#TI_lot# ?? "") != ""
+   (#RULE# == "factures" or #RULE# == "avoirs") and #FILESIZE# > 0
+
+Les comparaisons de textes distinguent les majuscules des minuscules. Pour ne
+pas les distinguer : ``lower(#TRUEFILENAME#) == "factures.csv"``, ou
+``(?i)`` en tête d'un motif ``matches``.
 
 Les marqueurs ``#FILESIZE#`` et ``#TRANSFERID#`` sont des nombres : ils se
 comparent à un nombre (``#FILESIZE# > 1000``), pas à un texte. Une info de
@@ -142,8 +266,11 @@ Dans les traitements d'erreur, une condition qui ne peut pas être calculée
 n'arrête pas la chaîne : le traitement est sauté, le journal le dit au niveau
 ``ERROR``, et les traitements d'erreur suivants s'exécutent.
 
-Une condition ne contient pas de commentaire, et ne lit pas l'intérieur d'une
-valeur (un caractère par son rang, une partie du texte).
+Une condition ne contient ni commentaire, ni variable, ni d'autre fonction que
+celles du tableau (aucune conversion comme ``int()`` ou ``string()``, aucune
+date courante). Elle ne lit pas l'intérieur d'une valeur (un caractère par son
+rang, une partie du texte, une plage ``1..5``), et ne compare pas un nombre à un
+texte : ``#FILESIZE# == "10"`` est refusé.
 
 Quand un traitement est sauté parce que sa condition n'est pas remplie, le
 journal le dit au niveau ``DEBUG``.
