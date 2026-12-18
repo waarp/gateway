@@ -2,6 +2,8 @@ package protoform
 
 import (
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,6 +62,25 @@ func TestFamiliesFollowTheRegistry(t *testing.T) {
 	unknown := ProtocolOf("bogus")
 	assert.Equal(t, "bogus", unknown.Family.Label)
 	assert.False(t, unknown.TLS)
+}
+
+// The protocol filter keeps each family once, from its key or from a protocol
+// key of the product, and drops anything else; what it costs does not grow
+// with the number of values an address carries. Not parallel: it counts the
+// allocations of the whole process.
+func TestParseFilterReadsEachValueAtAConstantCost(t *testing.T) {
+	f := ParseFilter(url.Values{FamilyParam: {"r66-tls, sftp ,bogus", "ftps,r66"}, TLSParam: {TLSYes}})
+	assert.Equal(t, []string{"r66", "sftp", "ftp"}, f.Families)
+	assert.Equal(t, TLSYes, f.TLS)
+
+	one := url.Values{FamilyParam: {"bogus"}}
+	many := url.Values{FamilyParam: slices.Repeat([]string{strings.Repeat("bogus,", 42)}, 100)}
+
+	assert.InDelta(t,
+		testing.AllocsPerRun(10, func() { f = ParseFilter(one) }),
+		testing.AllocsPerRun(10, func() { f = ParseFilter(many) }),
+		1, "4 200 values cost what one value costs")
+	assert.Empty(t, f.Families)
 }
 
 func TestDescribe(t *testing.T) {

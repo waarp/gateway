@@ -312,6 +312,32 @@ func TestListFragment(t *testing.T) {
 	assert.Contains(t, body, `live.js`)
 }
 
+// TestListBoundsTheSearch: a search far longer than any name gives the same
+// page whatever its length, and never a cookie a browser would refuse; a
+// search within the bound finds as before.
+func TestListBoundsTheSearch(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t)
+	s.fixtures(t)
+
+	list := func(query string) string {
+		rec := s.get(t, permRead, "/webui/authorities?"+url.Values{"q": {query}}.Encode())
+		require.Equal(t, http.StatusOK, rec.Code)
+
+		for _, cookie := range rec.Header().Values("Set-Cookie") {
+			assert.LessOrEqual(t, len(cookie), 4096, "a browser refuses a bigger cookie")
+		}
+
+		return rec.Body.String()
+	}
+
+	assert.Equal(t, len(list(strings.Repeat("é", 10_000))), len(list(strings.Repeat("é", 100_000))),
+		"the page does not grow with the search")
+	assert.Equal(t, 1, rows(list("soon")), "a search within the bound finds as before")
+	assert.Contains(t, list("soon"), `autocomplete="off" maxlength="255">`, "the field stops where the server cuts")
+}
+
 func TestList(t *testing.T) {
 	t.Parallel()
 

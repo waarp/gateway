@@ -238,6 +238,36 @@ func statusOfTransfer(t *testing.T, db *database.DB, id int64) types.TransferSta
 	return view.Status
 }
 
+// TestListBoundsWhatItReads: a search or a free filter far longer than any
+// name gives the same page whatever its length, and never a cookie a browser
+// would refuse; a search within the bound finds as before.
+func TestListBoundsWhatItReads(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t)
+	s.fixtures(t)
+
+	list := func(v url.Values) string {
+		v.Set("full", "1")
+
+		rec := s.get(t, permRead, "/webui/transfers?"+v.Encode())
+		require.Equal(t, http.StatusOK, rec.Code)
+
+		for _, cookie := range rec.Header().Values("Set-Cookie") {
+			assert.LessOrEqual(t, len(cookie), 4096, "a browser refuses a bigger cookie")
+		}
+
+		return rec.Body.String()
+	}
+
+	for _, param := range []string{"q", paramRule, paramPartner} {
+		assert.Equalf(t, len(list(url.Values{param: {strings.Repeat("é", 10_000)}})),
+			len(list(url.Values{param: {strings.Repeat("é", 100_000)}})), "the page does not grow with %s", param)
+	}
+
+	assert.Positive(t, rows(list(url.Values{"q": {"releve"}})), "a search within the bound finds as before")
+}
+
 func TestList(t *testing.T) {
 	t.Parallel()
 

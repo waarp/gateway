@@ -34,10 +34,11 @@ type Filter struct {
 // unknown.
 func ParseFilter(v url.Values) *Filter {
 	f := &Filter{}
+	known := familyKeys()
 
 	for _, raw := range v[FamilyParam] {
 		for key := range strings.SplitSeq(raw, ",") {
-			family := FamilyKeyOf(strings.TrimSpace(key))
+			family := known[strings.TrimSpace(key)]
 			if family != "" && !slices.Contains(f.Families, family) {
 				f.Families = append(f.Families, family)
 			}

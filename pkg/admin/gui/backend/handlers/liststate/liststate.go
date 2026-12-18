@@ -66,6 +66,17 @@ const (
 	DoneDeleted = "deleted"
 )
 
+// The bounds of what a list reads from its address and keeps for the session.
+const (
+	// MaxValueLength bounds, in characters, the search and every value of a
+	// filter: the longest name the gateway keeps. The search fields take it as
+	// their maximum length.
+	MaxValueLength = 255
+	// MaxCookieSize is the largest cookie a browser accepts, its name and
+	// attributes included.
+	MaxCookieSize = 4096
+)
+
 // DefaultSizes are the rows per page of a list, the first one by default.
 //
 //nolint:gochecknoglobals // reference data of the lists
@@ -122,13 +133,13 @@ type Query struct {
 	defaultSize int
 }
 
-// Parse reads ?q=, ?sort= (among the given keys, the first one by default),
-// ?dir=, ?page= and ?size= (among the given sizes, the first one by
-// default). Anything unknown falls back to the default; the page is bounded
-// later, once the count is known.
+// Parse reads ?q= (cut to MaxValueLength characters), ?sort= (among the given
+// keys, the first one by default), ?dir=, ?page= and ?size= (among the given
+// sizes, the first one by default). Anything unknown falls back to the
+// default; the page is bounded later, once the count is known.
 func Parse(v url.Values, sorts []string, sizes []int) *Query {
 	query := &Query{
-		Q: strings.TrimSpace(v.Get(QueryParam)), Sort: sorts[0], Dir: DirAsc, Page: 1, Size: sizes[0],
+		Q: strings.TrimSpace(bound(v.Get(QueryParam))), Sort: sorts[0], Dir: DirAsc, Page: 1, Size: sizes[0],
 		sorts: sorts, sizes: sizes,
 	}
 	query.Search = NewSearch(query.Q)
@@ -149,14 +160,60 @@ func Parse(v url.Values, sorts []string, sizes []int) *Query {
 		query.Size = size
 	}
 
-	if origin := v.Get(OriginParam); strings.HasPrefix(origin, "/") && len(origin) <= common.MaxOriginLength {
+	if origin := v.Get(OriginParam); strings.HasPrefix(origin, "/") && carriable(origin) {
 		query.Origin = origin
 	}
 
 	return query
 }
 
-// Parse reads the state of the list of the screen, its filters included.
+// carriable says whether a value fits in a link that carries something of a
+// list, its state (?ret=) or its origin (?origin=): at most MaxOriginLength
+// bytes once escaped as the link writes it, since every row of a list repeats
+// it in its links.
+func carriable(value string) bool {
+	return len(value) <= common.MaxOriginLength && len(url.QueryEscape(value)) <= common.MaxOriginLength
+}
+
+// bound cuts a value to its first MaxValueLength characters.
+func bound(value string) string {
+	if len(value) <= MaxValueLength {
+		return value
+	}
+
+	n := 0
+
+	for i := range value {
+		if n == MaxValueLength {
+			return value[:i]
+		}
+
+		n++
+	}
+
+	return value
+}
+
+// bounded is a copy of the parameters of a list with every value cut to
+// MaxValueLength characters: what the filters of a screen read. A filter
+// keeps only the values it offers, so their number needs no bound of its own.
+func bounded(v url.Values) url.Values {
+	out := make(url.Values, len(v))
+
+	for name, values := range v {
+		cut := make([]string, len(values))
+		for i, value := range values {
+			cut[i] = bound(value)
+		}
+
+		out[name] = cut
+	}
+
+	return out
+}
+
+// Parse reads the state of the list of the screen, its filters included,
+// each of their values bounded as the search is.
 func (s *Spec) Parse(v url.Values) *Query {
 	query := Parse(v, s.Sorts, s.Sizes)
 	if s.FirstDesc {
@@ -174,7 +231,7 @@ func (s *Spec) Parse(v url.Values) *Query {
 	}
 
 	if s.ParseFilters != nil {
-		query.Filters = s.ParseFilters(v)
+		query.Filters = s.ParseFilters(bounded(v))
 	}
 
 	return query
@@ -253,8 +310,17 @@ func (q *Query) WithPage(page int) url.Values {
 	return v
 }
 
-// Encode is the list state carried by the action pages (?ret=).
-func (q *Query) Encode(page int) string { return q.WithPage(page).Encode() }
+// Encode is the list state carried by the links of the rows and the action
+// pages (?ret=); none when it is too long to be carried: the list still
+// applies it, and the way back restores the state kept for the session.
+func (q *Query) Encode(page int) string {
+	encoded := q.WithPage(page).Encode()
+	if !carriable(encoded) {
+		return ""
+	}
+
+	return encoded
+}
 
 // ToolbarHidden is what the toolbar form (search and filters) must carry so
 // that a new search keeps the sort and the rows per page.
@@ -313,9 +379,15 @@ func (s *Spec) RetOf(ret string) *Query {
 	return s.Parse(values)
 }
 
-// Ret is the list state carried by the request (?ret=), cleaned.
+// Ret is the list state carried by the request (?ret=), cleaned; none when
+// it is longer than any state a link carries.
 func (s *Spec) Ret(r *http.Request) string {
-	q := s.RetOf(r.URL.Query().Get(RetParam))
+	ret := r.URL.Query().Get(RetParam)
+	if !carriable(ret) {
+		return ""
+	}
+
+	q := s.RetOf(ret)
 
 	return q.Encode(q.Page)
 }
@@ -386,8 +458,10 @@ func (s *Spec) KeptState(r *http.Request) (*Query, bool) {
 
 // KeepState stores the state of the list (the search, the filters, the sort,
 // its direction and the rows per page) for the browser session, or forgets
-// it when it is the default one. The page is not kept: it comes back through
-// the action pages only.
+// it when it is the default one or when its cookie would not fit what a
+// browser accepts (MaxCookieSize): a state too long is not kept, and the one
+// kept before is not restored in its place. The page is not kept: it comes
+// back through the action pages only.
 func (s *Spec) KeepState(w http.ResponseWriter, query *Query) {
 	// The origin belongs to the navigation of the moment, not to the session.
 	kept := *query
@@ -401,7 +475,8 @@ func (s *Spec) KeepState(w http.ResponseWriter, query *Query) {
 		SameSite: http.SameSiteLaxMode,
 	}
 
-	if cookie.Value == "" {
+	if cookie.Value == "" || len(cookie.String()) > MaxCookieSize {
+		cookie.Value = ""
 		cookie.MaxAge = -1
 	}
 
@@ -481,12 +556,12 @@ func Origin(r *http.Request) string {
 	}
 
 	origin := originURL(r.URL.Path, q)
-	if len(origin) > common.MaxOriginLength && q.Has(OriginParam) {
+	if !carriable(origin) && q.Has(OriginParam) {
 		q.Del(OriginParam)
 		origin = originURL(r.URL.Path, q)
 	}
 
-	if len(origin) > common.MaxOriginLength {
+	if !carriable(origin) {
 		return ""
 	}
 
@@ -503,8 +578,14 @@ func originURL(path string, q url.Values) string {
 
 // OriginThrough is the origin the request carries, as given, for the links
 // that stay on the same page (the tabs of a sheet): they keep offering the
-// same return.
-func OriginThrough(r *http.Request) string { return r.URL.Query().Get(OriginParam) }
+// same return; none when it is too long to be carried.
+func OriginThrough(r *http.Request) string {
+	if origin := r.URL.Query().Get(OriginParam); carriable(origin) {
+		return origin
+	}
+
+	return ""
+}
 
 // WithOrigin appends the origin to a link to another screen, which then
 // offers the return to it; an empty link (no screen) stays empty.

@@ -259,9 +259,11 @@ type filter struct {
 
 func parseFilter(v url.Values) liststate.Filters {
 	f := &filter{}
+	seen := map[string]bool{}
 
 	for _, name := range v[partnerParam] {
-		if name = strings.TrimSpace(name); name != "" && !slices.Contains(f.Partners, name) {
+		if name = strings.TrimSpace(name); name != "" && !seen[name] {
+			seen[name] = true
 			f.Partners = append(f.Partners, name)
 		}
 	}
@@ -304,6 +306,35 @@ type box struct {
 	Value   string
 	Label   string
 	Checked bool
+}
+
+// keepOffered drops from the filter the partners that have no watcher, as
+// the other filters drop what they do not offer: they select nothing more.
+// When none has a watcher, the first one stays, so that the filter still
+// selects nothing, as asked.
+func (f *filter) keepOffered(all []entry) {
+	if len(f.Partners) == 0 {
+		return
+	}
+
+	offered := make(map[string]bool, len(all))
+	for i := range all {
+		offered[all[i].partnerName()] = true
+	}
+
+	kept := make([]string, 0, len(f.Partners))
+
+	for _, name := range f.Partners {
+		if offered[name] {
+			kept = append(kept, name)
+		}
+	}
+
+	if len(kept) == 0 {
+		kept = f.Partners[:1]
+	}
+
+	f.Partners = kept
 }
 
 // partnerBoxes offers the partners that have a watcher.
@@ -517,6 +548,8 @@ func (h *Handlers) List(w http.ResponseWriter, r *http.Request) {
 // state), sort, page, toolbar state, row actions according to the rights.
 func buildList(translate gui.Translator, all []entry, query *listQuery, user rights) listData {
 	active := filterOf(query)
+	active.keepOffered(all)
+
 	data := listData{
 		Action:       listSpec.ListURLOf(nil),
 		Base:         listSpec.ListURLOf(query.FilterValues()),

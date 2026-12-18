@@ -397,6 +397,53 @@ func TestList(t *testing.T) {
 	})
 }
 
+// TestListFiltersOnThePartnersOfTheWatchers: the partner filter keeps every
+// partner checked, however many; a value that names no partner of a watcher
+// adds nothing to the page and is not written back in it, the way the other
+// filters drop what they do not offer.
+func TestListFiltersOnThePartnersOfTheWatchers(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t)
+	s.fixtures(t)
+
+	v := url.Values{"size": {"100"}}
+
+	for i := range 25 {
+		partner := &model.RemoteAgent{
+			Name: fmt.Sprintf("part-%02d", i), Protocol: "sftp", Address: types.Addr("127.0.0.1", uint16(3000+i)),
+		}
+		require.NoError(t, s.db.Insert(partner).Run())
+
+		account := &model.RemoteAccount{RemoteAgentID: partner.ID, Login: "gw"}
+		require.NoError(t, s.db.Insert(account).Run())
+		require.NoError(t, s.db.Insert(&model.FileWatcher{
+			Flow: fmt.Sprintf("flux-%02d", i), Pattern: "*.csv", Interval: time.Hour,
+			RemoteAccount: *account, Client: *s.cliSFTP, Rule: *s.receive,
+		}).Run())
+
+		v.Add(partnerParam, partner.Name)
+	}
+
+	body := s.get(t, permWrite, "/webui/watchers?"+v.Encode()).Body.String()
+	assert.Equal(t, 25, rows(body), "every partner checked filters in")
+
+	for i := range 25 {
+		assert.Containsf(t, body, fmt.Sprintf(`name="partner" value="part-%02d" checked`, i), "partner %d stays checked", i)
+	}
+
+	for i := range 19 {
+		v.Add(partnerParam, fmt.Sprintf("forged-%02d-", i)+strings.Repeat("\U0001F600", 240))
+	}
+
+	rec := s.get(t, permWrite, "/webui/watchers?"+v.Encode())
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	body = rec.Body.String()
+	assert.Equal(t, 25, rows(body), "a value that names no partner of a watcher changes nothing")
+	assert.NotContains(t, body, "forged-", "and is not written back in the page")
+}
+
 // TestNewWatcher: the form offers what can be watched; a valid form creates
 // and starts the watcher unless it is disabled; a refused form comes back
 // with its errors and its values.

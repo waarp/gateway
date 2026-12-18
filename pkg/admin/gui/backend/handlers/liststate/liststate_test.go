@@ -4,10 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/common"
 )
 
 // stubFilters keeps one parameter "kind" among two values.
@@ -61,6 +64,158 @@ func TestPagerHiddenKeepsEveryValue(t *testing.T) {
 
 	list := NewTabList("/webui/things/1", q, "q=srv")
 	assert.Equal(t, url.Values{"kind": {"a", "b"}, "ret": {"q=srv"}}, list.PagerHidden)
+}
+
+// What a list reads from its address is bounded where it is read: the search
+// and every value of a filter cut to MaxValueLength characters, every value
+// of a filter kept; what fits is read as before.
+func TestParseBoundsWhatItReads(t *testing.T) {
+	t.Parallel()
+
+	var seen url.Values
+
+	spec := &Spec{
+		Path: "/things", Cookie: "webui_things_list", Sorts: []string{"name"}, Sizes: []int{10, 25},
+		ParseFilters: func(v url.Values) Filters {
+			seen = v
+
+			return &stubKinds{Kinds: v["kind"]}
+		},
+		FilterParams: []string{"kind"},
+	}
+
+	long := strings.Repeat("é", MaxValueLength+1)
+	cut := strings.Repeat("é", MaxValueLength)
+
+	kinds := make([]string, 50)
+	for i := range kinds {
+		kinds[i] = long
+	}
+
+	q := spec.Parse(url.Values{"q": {long}, "kind": kinds})
+	assert.Equal(t, cut, q.Q, "the search is cut on a character")
+	require.Len(t, seen["kind"], len(kinds), "a filter keeps every value")
+	assert.Equal(t, cut, seen["kind"][0], "every value of a filter is cut")
+	assert.Equal(t, long, kinds[0], "the address itself is left as it is")
+
+	within := strings.Repeat("é", MaxValueLength-2)
+	q = spec.Parse(url.Values{"q": {" " + within + " "}, "kind": {"a", cut}})
+	assert.Equal(t, within, q.Q, "a search within the bound is read as before")
+	assert.Equal(t, []string{"a", cut}, seen["kind"])
+	assert.Equal(t, cut, Parse(url.Values{"q": {long}}, []string{"name"}, DefaultSizes).Q,
+		"the lists of a sheet are bounded the same way")
+}
+
+// The state of a list is kept for the session only when its cookie fits what a
+// browser accepts; a state too long forgets the one kept before, rather than
+// leaving an older one to be restored.
+func TestKeepStateFitsACookie(t *testing.T) {
+	t.Parallel()
+
+	spec := &Spec{
+		Path: "/things", Cookie: "webui_things_list", Sorts: []string{"name"}, Sizes: []int{10, 25},
+		ParseFilters: func(v url.Values) Filters { return &stubKinds{Kinds: v["kind"]} },
+		FilterParams: []string{"kind"},
+	}
+
+	keep := func(v url.Values) *http.Cookie {
+		rec := httptest.NewRecorder()
+		spec.KeepState(rec, spec.Parse(v))
+
+		for _, header := range rec.Header().Values("Set-Cookie") {
+			assert.LessOrEqual(t, len(header), MaxCookieSize, "a browser refuses a bigger cookie")
+		}
+
+		cookies := rec.Result().Cookies()
+		require.Len(t, cookies, 1)
+
+		return cookies[0]
+	}
+
+	kinds := make([]string, 20)
+	for i := range kinds {
+		kinds[i] = strings.Repeat("é", MaxValueLength)
+	}
+
+	forgotten := keep(url.Values{"kind": kinds})
+	assert.Empty(t, forgotten.Value, "a state too long is not kept")
+	assert.Negative(t, forgotten.MaxAge, "and the state kept before is forgotten")
+
+	kept := keep(url.Values{"q": {strings.Repeat("é", MaxValueLength)}})
+	assert.NotEmpty(t, kept.Value, "the longest search is kept")
+	assert.Zero(t, kept.MaxAge, "for the browser session")
+}
+
+// What a link carries of a list is bounded as a whole, as the link writes it:
+// its state (?ret=) and its origin (?origin=), each at most MaxOriginLength
+// bytes once escaped. A longer state still filters the page but is not
+// carried, the way back restoring the state kept for the session; a longer
+// origin is none.
+func TestLinksCarryABoundedState(t *testing.T) {
+	t.Parallel()
+
+	spec := &Spec{
+		Path: "/things", Cookie: "webui_things_list", Sorts: []string{"name"}, Sizes: []int{10, 25},
+		ParseFilters: func(v url.Values) Filters { return &stubKinds{Kinds: v["kind"]} },
+		FilterParams: []string{"kind"},
+	}
+
+	kinds := make([]string, 20)
+	for i := range kinds {
+		kinds[i] = strings.Repeat("\U0001F600", MaxValueLength)
+	}
+
+	q := spec.Parse(url.Values{"kind": kinds, PageParam: {"2"}})
+	assert.Len(t, q.Values()["kind"], len(kinds), "the list still filters on every value")
+	assert.Empty(t, q.Encode(q.Page), "a state too long is not carried")
+
+	sheet := httptest.NewRequest(http.MethodGet, "/webui/things/1?ret="+url.QueryEscape(q.WithPage(2).Encode()), nil)
+	assert.Empty(t, spec.Ret(sheet), "nor carried on by a sheet")
+
+	q = spec.Parse(url.Values{"q": {"srv"}, "kind": {"a", "b"}, PageParam: {"2"}})
+	assert.Equal(t, "kind=a&kind=b&page=2&q=srv", q.Encode(q.Page), "a state within the bound is carried as before")
+
+	accented := "/" + strings.Repeat("é", 400)
+	require.LessOrEqual(t, len(accented), common.MaxOriginLength, "short enough as it is")
+	assert.Empty(t, spec.Parse(url.Values{OriginParam: {accented}}).Origin, "an origin too long once escaped is none")
+
+	r := httptest.NewRequest(http.MethodGet, "/webui/things?"+strings.Repeat("x=&", 600), nil)
+	assert.Empty(t, Origin(r), "nor the address of a page too long once escaped")
+
+	r = httptest.NewRequest(http.MethodGet, "/webui/things/1?origin="+url.QueryEscape("/"+strings.Repeat("/", 300_000)), nil)
+	assert.Empty(t, OriginThrough(r), "the tabs of a sheet carry a bounded origin only")
+
+	r = httptest.NewRequest(http.MethodGet, "/webui/things/1?origin=%2Fwebui%2Fdashboard", nil)
+	assert.Equal(t, "/webui/dashboard", OriginThrough(r), "an origin within the bound goes through as before")
+}
+
+// A state or an origin longer than the bound before escaping is dropped
+// before it is read or escaped. Not parallel: it counts the allocations of
+// the whole process.
+func TestTooLongIsDroppedBeforeAnyWork(t *testing.T) {
+	spec := &Spec{
+		Path: "/things", Cookie: "webui_things_list", Sorts: []string{"name"}, Sizes: []int{10, 25},
+		ParseFilters: func(v url.Values) Filters { return &stubKinds{Kinds: v["kind"]} },
+		FilterParams: []string{"kind"},
+	}
+
+	short := httptest.NewRequest(http.MethodGet, "/webui/things/1?ret="+url.QueryEscape("kind=a&page=2"), nil)
+	long := httptest.NewRequest(http.MethodGet,
+		"/webui/things/1?ret="+url.QueryEscape(strings.Repeat("kind=x&", 9_000)), nil)
+
+	var ret string
+
+	assert.LessOrEqual(t,
+		testing.AllocsPerRun(10, func() { ret = spec.Ret(long) }),
+		testing.AllocsPerRun(10, func() { spec.Ret(short) }),
+		"a state too long costs no more than a short one")
+	assert.Empty(t, ret)
+
+	origin := "/" + strings.Repeat("/", 300_000)
+	kept := true
+
+	assert.Zero(t, testing.AllocsPerRun(10, func() { kept = carriable(origin) }), "nor is it escaped")
+	assert.False(t, kept)
 }
 
 func testSpec() *Spec {
