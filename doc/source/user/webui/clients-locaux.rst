@@ -120,7 +120,7 @@ La fiche d'un client, adresse ``/webui/clients/<id>``, montre en lecture :
        TLS » avec le nom du produit), l'adresse locale, le démarrage
        automatique.
    * - Reprise des transferts
-     - Le nombre de tentatives automatiques après un échec, le délai avant la
+     - Le nombre de tentatives, la première comprise, le délai avant la
        première reprise et le facteur de progression du délai ; ou *Aucune
        reprise automatique*.
    * - Options du protocole
@@ -157,18 +157,19 @@ client* ouvre le même formulaire, pré-rempli. Il se compose de quatre blocs :
      - L'hôte et le port de sortie, tous deux facultatifs : vides, le système
        choisit l'interface et le port.
    * - Reprise des transferts
-     - Le nombre de tentatives automatiques après un échec (0 : aucune
-       reprise ; 127 au plus), le délai avant la première reprise, en heures,
-       minutes et secondes (vide, la Gateway attend une seconde), et le
+     - Le nombre de tentatives, la première comprise (2 donne une reprise ;
+       0 ou 1, aucune ; 127 au plus), le délai avant la première reprise, en
+       heures, minutes et secondes (vide, la Gateway attend une seconde), et le
        facteur de progression du délai (1 : délai constant ; 2 : délai
-       doublé à chaque reprise). Sous ces trois réglages, une phrase dit
-       combien de temps les reprises prennent réellement (« 5 tentatives :
-       la dernière 15 min 30 s après le premier échec, avec des attentes de
-       30 s à 8 min »), une frise place chaque tentative au prorata du temps
-       écoulé depuis le premier échec, et le dépliant *Détail des tentatives*
-       donne, pour chacune, l'attente et le moment ; le tout se recalcule à
-       chaque saisie. La durée des tentatives elles-mêmes s'ajoute à ces
-       attentes. La fiche du client porte la même phrase.
+       doublé à chaque reprise). Un transfert fait ainsi une reprise de moins
+       que de tentatives. Sous ces trois réglages, une phrase dit combien de
+       temps les reprises prennent réellement (pour 5 tentatives, « 4
+       reprises : la dernière 7 min 30 s après le premier échec, avec des
+       attentes de 30 s à 4 min »), une frise place chaque reprise au prorata
+       du temps écoulé depuis le premier échec, et le dépliant *Détail des
+       reprises* donne, pour chacune, l'attente et le moment ; le tout se
+       recalcule à chaque saisie. La durée des tentatives elles-mêmes s'ajoute
+       à ces attentes. La fiche du client porte la même phrase.
    * - Options du protocole
      - Les options de la famille choisie et, quand TLS est coché, le bloc
        *Chiffrement TLS* (version minimale, suites de chiffrement). Les

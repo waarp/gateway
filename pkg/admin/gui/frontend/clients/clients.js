@@ -1,7 +1,8 @@
 // Local clients screen: how long the automatic retries take, recomputed at each keystroke.
-// The sentence, the timeline (SVG) and the list of the attempts under the retry fields follow the three fields: attempts, delay
-// (hours, minutes, seconds) and growth factor. The computation mirrors model.RetryWaits (the pipeline's): the first
-// delay, then each wait multiplied by the factor, truncated to the second, capped; an empty delay is one second.
+// The sentence, the timeline (SVG) and the list of the retries under the retry fields follow the three fields: attempts, delay
+// (hours, minutes, seconds) and growth factor. The attempts count the first run, so there is one retry less. The
+// computation mirrors model.RetryWaits (the pipeline's): the first delay, then each wait multiplied by the factor,
+// truncated to the second, capped; an empty delay is one second.
 // Without JavaScript, the sentence and the list rendered by the server stay. Texts come from the catalogue
 // (data-retry, placeholders filled here).
 (() => {
@@ -17,15 +18,15 @@
   if (!(attempts && factor && dh && dm && ds && text && svg && detail && rows)) return;
   const NS = "http://www.w3.org/2000/svg", MAX = 2147483647, DAY = 86400, YEAR = 365;
 
-  // The waits before each retry, as the model computes them.
+  // The waits before each retry, as the model computes them: n attempts, n - 1 retries.
   const waits = (n, first, f) => {
     n = Math.max(0, Math.min(127, n | 0));
-    if (!n) return [];
+    if (n <= 1) return [];
     if (!(f > 0)) f = 1;
     if (first === 0) first = 1;
     const out = [];
     let cur = first;
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < n - 1; k++) {
       out.push(cur);
       cur = Math.min(MAX, Math.trunc(Math.fround(Math.fround(cur) * Math.fround(f))));
     }
@@ -75,7 +76,7 @@
     return e;
   };
 
-  // The timeline: a diamond for the failure, one mark per attempt placed in proportion to the elapsed time, the
+  // The timeline: a diamond for the failure, one mark per retry placed in proportion to the elapsed time, the
   // "+duration" labels thinned when they would touch, the last one always written, the numbers below.
   const draw = (s) => {
     svg.replaceChildren();
@@ -110,7 +111,7 @@
     });
   };
 
-  // The attempts, one item each of the numbered list: the wait before it and its moment since the first failure.
+  // The retries, one item each of the numbered list: the wait before it and its moment since the first failure.
   const list = (s) => {
     detail.hidden = !s.n;
     rows.replaceChildren(...s.waits.map((w, k) => {

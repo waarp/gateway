@@ -16,7 +16,7 @@ type Client struct {
 	Protocol string `gorm:"column:protocol"` // The client's protocol.
 
 	LocalAddress         types.Address `gorm:"column:local_address"`          // The client's local address (optional).
-	NbOfAttempts         int8          `gorm:"column:nb_of_attempts"`         // The number of times the client will automatically re-attempt a transfer.
+	NbOfAttempts         int8          `gorm:"column:nb_of_attempts"`         // The total number of attempts of a transfer, the first run included.
 	FirstRetryDelay      int32         `gorm:"column:first_retry_delay"`      // The delay (in seconds) between the original attempt and the first re-attempt.
 	RetryIncrementFactor float32       `gorm:"column:retry_increment_factor"` // The factor by which the delay will be multiplied at each re-attempt.
 

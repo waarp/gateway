@@ -33,8 +33,9 @@ Programmer un transfert
    :reqjson date start: La date de début du transfert (en format ISO 8601)
    :reqjson object transferInfo: Des informations de transfert personnalisées sous
      la forme d'une liste de pairs clé:valeur, c'est-à-dire sous forme d'un objet JSON.
-   :reqjson number numberOfTries: Le nombre de fois que le transfert sera automatiquement
-     retenté en cas d'échec.
+   :reqjson number nbOfAttempts: Le nombre total de tentatives du transfert, la
+     première comprise : 2 donne une reprise automatique en cas d'échec ; 1, aucune ;
+     0 ou absent, le nombre du client.
    :reqjson number firstRetryDelay: Le délai (en secondes) entre la tentative de transfert
      initiale et la première reprise automatique.
    :reqjson number retryIncrementFactor: Le facteur par lequel le délai décris ci-dessus

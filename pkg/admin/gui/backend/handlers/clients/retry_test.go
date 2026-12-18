@@ -36,24 +36,27 @@ func TestFormatSpan(t *testing.T) {
 func TestRetrySentence(t *testing.T) {
 	t.Parallel()
 
+	// The attempts count the first run: the sentence counts the retries, one
+	// less.
 	assert.Equal(t, "sentence_none", retrySentence(spanTranslator, 0, 30, 2))
-	assert.Equal(t, "sentence_one delay=delay_seconds n=30", retrySentence(spanTranslator, 1, 30, 2))
-	assert.Equal(t, "sentence_constant n=3 delay=delay_seconds n=30 total=delay_minutes n=1 delay_seconds n=30",
+	assert.Equal(t, "sentence_none", retrySentence(spanTranslator, 1, 30, 2), "one attempt makes no retry")
+	assert.Equal(t, "sentence_one delay=delay_seconds n=30", retrySentence(spanTranslator, 2, 30, 2))
+	assert.Equal(t, "sentence_constant n=2 delay=delay_seconds n=30 total=delay_minutes n=1",
 		retrySentence(spanTranslator, 3, 30, 1), "a constant delay")
-	assert.Equal(t, "sentence_constant n=3 delay=delay_seconds n=30 total=delay_minutes n=1 delay_seconds n=30",
+	assert.Equal(t, "sentence_constant n=2 delay=delay_seconds n=30 total=delay_minutes n=1",
 		retrySentence(spanTranslator, 3, 30, 0), "no factor stored reads as a constant delay")
-	assert.Equal(t, "sentence_growing n=5 total=delay_minutes n=15 delay_seconds n=30 first=delay_seconds n=30 last=delay_minutes n=8",
+	assert.Equal(t, "sentence_growing n=4 total=delay_minutes n=7 delay_seconds n=30 first=delay_seconds n=30 last=delay_minutes n=4",
 		retrySentence(spanTranslator, 5, 30, 2), "growing waits")
-	assert.Equal(t, "sentence_constant n=3 delay=delay_seconds n=1 total=delay_seconds n=3 sentence_empty_delay",
+	assert.Equal(t, "sentence_constant n=2 delay=delay_seconds n=1 total=delay_seconds n=2 sentence_empty_delay",
 		retrySentence(spanTranslator, 3, 0, 1), "an empty delay waits one second and says so")
 
 	rows := retryTable(spanTranslator, 3, 30, 2)
 	assert.Equal(t, []retryRow{
 		{Wait: "delay_seconds n=30", At: "+delay_seconds n=30"},
 		{Wait: "delay_minutes n=1", At: "+delay_minutes n=1 delay_seconds n=30"},
-		{Wait: "delay_minutes n=2", At: "+delay_minutes n=3 delay_seconds n=30"},
 	}, rows)
 	assert.Empty(t, retryTable(spanTranslator, 0, 30, 2))
+	assert.Empty(t, retryTable(spanTranslator, 1, 30, 2))
 
 	texts := retryTexts(spanTranslator)
 	assert.Contains(t, texts, `"growing":"sentence_growing"`)

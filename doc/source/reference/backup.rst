@@ -142,8 +142,9 @@ stockées dans un fichier en format JSON ou YAML. Ce fichier a la forme suivante
   * ``localAddress`` (*string*) - L'adresse locale du client.
   * ``protoConfig`` (*object*) - La :any:`configuration protocolaire
     <reference-proto-config>` du client.
-  * ``nbOfAttempts`` (*number*) - Le nombre de fois qu'un transfert sera automatiquement
-    re-tenté en cas d'échec (n'inclue pas la tentative originale du transfert).
+  * ``nbOfAttempts`` (*number*) - Le nombre total de tentatives d'un transfert, la
+    première comprise : 2 donne une reprise automatique en cas d'échec ; 0 ou 1,
+    aucune.
   * ``firstRetryDelay`` (*number*) - Le délai (en secondes) entre la tentative originale
     des transferts et leur première reprise automatique.
   * ``retryIncrementFactor`` (*number*) - Le facteur par lequel le délai entre chaque

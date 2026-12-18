@@ -30,8 +30,9 @@ instance de Gateway avec une date de démarrage immédiate. Les arguments sont 
   (via le paramètre **copyInfo** décris ci-dessus), les nouvelles informations
   indiquées ici viendront s'additionner à celles-ci (et les écraseront en cas
   de conflit).
-* ``nbOfAttempts`` (*number*) - Le nombre de fois que le transfert sera automatiquement
-  re-tenté en cas d'échec.
+* ``nbOfAttempts`` (*number*) - Le nombre total de tentatives du transfert, la
+  première comprise : 2 donne une reprise automatique en cas d'échec ; 1, aucune.
+  À 0 ou sans valeur, le nombre du client s'applique.
 * ``firstRetryDelay`` (*number*) - Le délai entre le transfert original et la première
   reprise automatique. Les unités acceptées sont ``h`` (heures), ``m`` (minutes) et
   ``s`` (secondes), par exemple "1h30m15s". Ne peut être inférieur à 1s.

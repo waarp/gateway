@@ -70,7 +70,9 @@ Programme un nouveau transfert client avec les attributs ci-dessous.
 
 .. option:: --nb-of-attempts=<ATTEMPTS>
 
-   Le nombre de fois que le transfert sera automatiquement retenté en cas d'échec.
+   Le nombre total de tentatives du transfert, la première comprise : 2 donne
+   une reprise automatique en cas d'échec ; 1, aucune. Sans valeur, ou à 0, le
+   nombre du client s'applique.
 
 .. option:: --first-retry-delay=<DELAY>
 

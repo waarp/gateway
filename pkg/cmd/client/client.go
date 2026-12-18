@@ -59,7 +59,7 @@ type ClientAdd struct {
 	Protocol             string             `required:"yes" short:"p" long:"protocol" description:"The partner's protocol" json:"protocol,omitempty"`
 	LocalAddress         string             `short:"a" long:"local-address" description:"The client's local address [address:port]" json:"localAddress,omitempty"`
 	ProtoConfig          map[string]confVal `short:"c" long:"config" description:"The client's configuration, in key:val format. Can be repeated." json:"protoConfig,omitempty"`
-	NbOfAttempts         int8               `long:"nb-of-attempts" description:"The number of times a transfer will be automatically re-tried in case of failure" json:"nbOfAttempts,omitempty"`
+	NbOfAttempts         int8               `long:"nb-of-attempts" description:"The total number of attempts of a transfer made with this client, the first one included: 2 gives one automatic retry after a failure, 0 or 1 none" json:"nbOfAttempts,omitempty"`
 	FirstRetryDelay      time.Duration      `long:"first-retry-delay" description:"The delay (in seconds) between the original attempt and the first automatic retry" json:"-"`
 	FirstRetryDelaySec   int32              `json:"firstRetryDelay,omitempty"`
 	RetryIncrementFactor float32            `long:"retry-increment-factor" description:"The factor by which the delay will be multiplied between each attempt of a transfer" json:"retryIncrementFactor,omitempty"`
@@ -144,7 +144,7 @@ type ClientUpdate struct {
 	Protocol             *string             `short:"p" long:"protocol" description:"The new partner's protocol" json:"protocol,omitempty"`
 	LocalAddress         *string             `short:"a" long:"local-address" description:"The new client's local address [address:port]" json:"localAddress,omitempty"`
 	ProtoConfig          *map[string]confVal `short:"c" long:"config" description:"The new client's configuration, in key:val format. Can be repeated." json:"protoConfig,omitempty"`
-	NbOfAttempts         *int8               `long:"nb-of-attempts" description:"The number of times a transfer will be automatically re-tried in case of failure" json:"nbOfAttempts,omitempty"`
+	NbOfAttempts         *int8               `long:"nb-of-attempts" description:"The total number of attempts of a transfer made with this client, the first one included: 2 gives one automatic retry after a failure, 0 or 1 none" json:"nbOfAttempts,omitempty"`
 	FirstRetryDelayDur   time.Duration       `long:"first-retry-delay-dur" description:"The delay (in seconds) between the original attempt and the first automatic retry" json:"-"`
 	FirstRetryDelay      int32               `json:"firstRetryDelay,omitempty"`
 	RetryIncrementFactor *float32            `long:"retry-increment-factor" description:"The factor by which the delay will be multiplied between each attempt of a transfer" json:"retryIncrementFactor,omitempty"`

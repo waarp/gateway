@@ -1096,8 +1096,8 @@ clients:
     partners_meta_one: 1 partner
     partners_meta: "{n} partners"
   retries:
-    attempts: Automatic retries after a failure
-    attempts_hint: "0: no retry; 127 at most"
+    attempts: Number of attempts
+    attempts_hint: "The first one included: 2 gives one retry, 0 or 1 none; 127 at most"
     delay: Delay before the first retry
     delay_hint: "Empty: the gateway waits 1 s"
     delay_none: No delay
@@ -1110,14 +1110,14 @@ clients:
     factor: Delay growth factor
     factor_hint: "1: constant delay; 2: the delay doubles at each retry"
     sentence_none: No automatic retry.
-    sentence_one: "1 attempt, {delay} after the failure."
-    sentence_constant: "{n} attempts, every {delay}: the last one {total} after the first failure."
-    sentence_growing: "{n} attempts: the last one {total} after the first failure, with waits from {first} to {last}."
+    sentence_one: "1 retry, {delay} after the failure."
+    sentence_constant: "{n} retries, every {delay}: the last one {total} after the first failure."
+    sentence_growing: "{n} retries: the last one {total} after the first failure, with waits from {first} to {last}."
     sentence_empty_delay: "Empty delay: the gateway waits 1 s."
     delay_days: "{n} d"
     more_than_years: "more than {n} years"
     failure: Failure
-    details: Details of the attempts
+    details: Details of the retries
     row: "After a {wait} wait, at {at} from the first failure."
     note: "The timeline counts the wait between two attempts from the first failure; the duration of the attempts themselves adds to it."
   new:
@@ -1137,8 +1137,8 @@ clients:
     port_hint: "Outgoing TCP port, 1 to 65535"
     retries: Transfer retries
     retries_hint: "When a transfer through this client fails, the gateway retries it on its own, as set here."
-    retries_summary: "{attempts} retries · {delay} · ×{factor}"
-    retries_summary_one: "1 retry · {delay} · ×{factor}"
+    retries_summary: "{attempts} attempts · {delay} · ×{factor}"
+    retries_summary_one: "1 attempt · {delay} · ×{factor}"
     refused: The client was not saved.
     refused_text: Correct the fields flagged below.
     error:
@@ -1147,7 +1147,7 @@ clients:
       address: Enter a valid host name or IP address.
       port: Enter a port between 1 and 65535.
       number: Enter a positive whole number.
-      attempts: Enter a number of retries between 0 and 127.
+      attempts: Enter a number of attempts between 0 and 127.
       factor: Enter a factor above 0.
   delete:
     title: "Delete the client “{name}”?"
@@ -2598,8 +2598,8 @@ task_types:
         label: "Copy the information of the transfer under way"
         hint: "Those of the list add to them or replace them."
       nbOfAttempts:
-        label: "Retries"
-        hint: "The number of times the transfer will be attempted automatically."
+        label: "Attempts"
+        hint: "The total number of attempts, the first one included: 2 gives one retry, 1 none; 0 or empty, the client's."
       firstRetryDelay:
         label: "First delay (s)"
         hint: "The delay before the first retry, in seconds."
@@ -3609,9 +3609,9 @@ transfers:
     infos_meta_none: None
     infos_meta_one: 1 entry
     infos_meta: "{n} entries"
-    retries_meta_none: No retry left
-    retries_meta_one: 1 retry left
-    retries_meta: "{n} retries left"
+    retries_meta_none: No attempt left
+    retries_meta_one: 1 attempt left
+    retries_meta: "{n} attempts left"
     progress: Progress
     rule: Rule
     direction: Direction
@@ -3770,7 +3770,7 @@ transfers:
       r66: R66
       file: Original file
     retries: Retries on error
-    retries_hint: "Empty: those of the client."
+    retries_hint: "Empty or 0: those of the client."
     delay: First delay (s)
     error:
       required: Enter a value.

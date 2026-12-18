@@ -380,11 +380,11 @@ func TestDetail(t *testing.T) {
 		assert.Contains(t, body, "<dt>Protocole</dt><dd>SFTP</dd>")
 		assert.Contains(t, body, "<dt>Adresse locale</dt><dd>Automatique</dd>")
 		assert.Contains(t, body, "<dt>Démarrage automatique</dt><dd>Oui</dd>")
-		assert.Contains(t, body, "<dt>Tentatives automatiques après un échec</dt><dd>3</dd>")
+		assert.Contains(t, body, "<dt>Nombre de tentatives</dt><dd>3</dd>")
 		assert.Contains(t, body, "<dt>Délai avant la première reprise</dt><dd>1 h 1 min 30 s</dd>")
 		assert.Contains(t, body, "<dt>Facteur de progression du délai</dt><dd>2</dd>")
-		assert.Contains(t, body, `<p class="clients-lead">3 tentatives : la dernière 7 h 10 min 30 s après le premier échec, avec des attentes de 1 h 1 min 30 s à 4 h 6 min.</p>`,
-			"the sheet says how long the retries take")
+		assert.Contains(t, body, `<p class="clients-lead">2 reprises : la dernière 3 h 4 min 30 s après le premier échec, avec des attentes de 1 h 1 min 30 s à 2 h 3 min.</p>`,
+			"three attempts, the first run included, make two retries")
 		assert.Contains(t, body, "Options du protocole SFTP")
 		assert.Contains(t, body, `<dt>Algorithmes d&#39;échange de clés</dt><dd><code class="w-code">diffie-hellman-group-exchange-sha256</code></dd>`, "a client-only algorithm")
 		assert.Contains(t, body, "Partenaires joignables par ce client")
@@ -417,6 +417,8 @@ func TestDetail(t *testing.T) {
 		body := s.get(t, permRead, s.path(s.pesit, "")).Body.String()
 		assert.Contains(t, body, `<dd><code class="w-code">10.20.30.40:6000</code></dd>`)
 		assert.Contains(t, body, "<dt>Démarrage automatique</dt><dd>Non</dd>")
+		assert.Contains(t, body, `<p class="clients-lead">Aucune reprise automatique.</p>`, "one attempt makes no retry")
+		assert.Contains(t, body, "<dt>Nombre de tentatives</dt><dd>1</dd>")
 		assert.Contains(t, body, "<dt>Délai avant la première reprise</dt><dd>45 s</dd>")
 		assert.Contains(t, body, "<dt>Facteur de progression du délai</dt><dd>1</dd>", "the product applies 1")
 		assert.Contains(t, body, "Aucun partenaire de ce protocole pour l&#39;instant.")
@@ -577,13 +579,24 @@ func TestEditClient(t *testing.T) {
 		assert.Contains(t, body, `id="factor" name="factor" value="2"`)
 		assert.Contains(t, body, `<details class="w-card w-card--fold" open><summary>`, "the retries card opens with its values")
 		assert.Contains(t, body, `<span class="w-fold__meta">3 tentatives · 1 h 1 min 30 s · ×2</span>`)
-		assert.Contains(t, body, `>3 tentatives : la dernière 7 h 10 min 30 s après le premier échec, avec des attentes de 1 h 1 min 30 s à 4 h 6 min.</p>`,
+		assert.Contains(t, body, `>2 reprises : la dernière 3 h 4 min 30 s après le premier échec, avec des attentes de 1 h 1 min 30 s à 2 h 3 min.</p>`,
 			"the sentence says how long the retries take")
 		assert.Contains(t, body, `<ol class="w-retry__rows"><li>Après 1 h 1 min 30 s d&#39;attente, à +1 h 1 min 30 s du premier échec.</li>`+
-			`<li>Après 2 h 3 min d&#39;attente, à +3 h 4 min 30 s du premier échec.</li>`, "the list of the attempts")
+			`<li>Après 2 h 3 min d&#39;attente, à +3 h 4 min 30 s du premier échec.</li></ol>`, "the list of the retries")
 		assert.NotContains(t, body, "<table", "no table in a card")
 		assert.Contains(t, body, `<option value="diffie-hellman-group-exchange-sha256" selected>`)
 		assert.Contains(t, body, `href="`+s.path(s.sftp, "")+`?ret=page%3D2" data-leave>`, "cancel goes back to the client")
+	})
+
+	t.Run("Given the form of the SFTP client in English", func(t *testing.T) {
+		t.Parallel()
+
+		body := s.do(t, permWrite, "en", http.MethodGet, s.path(s.sftp, "/edit"), nil).Body.String()
+		assert.Contains(t, body, `<span class="w-fold__meta">3 attempts · `, "the card counts the attempts")
+
+		form := url.Values{"name": {"cli-sftp"}, "protocol": {"sftp"}, "attempts": {"300"}}
+		body = s.do(t, permWrite, "en", http.MethodPost, s.path(s.sftp, "/edit"), form).Body.String()
+		assert.Contains(t, body, "Enter a number of attempts between 0 and 127.")
 	})
 
 	t.Run("Given the form of the R66 over TLS client", func(t *testing.T) {

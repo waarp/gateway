@@ -37,11 +37,12 @@ func NextRetryDelay(delay int32, factor float32) int32 {
 
 // RetryWaits are the waits before each of the automatic retries of a
 // client, as the pipeline schedules them: the first delay, then each wait
-// multiplied by the factor (1 when none is set). The web interface draws
-// them; the pipeline and this function share FirstRetryDelay and
-// NextRetryDelay, the single source of the computation.
+// multiplied by the factor (1 when none is set). The attempts count the
+// first run, so they make one retry less: none for 0 or 1 attempt. The web
+// interface draws them; the pipeline and this function share
+// FirstRetryDelay and NextRetryDelay, the single source of the computation.
 func RetryWaits(attempts int8, delay int32, factor float32) []int32 {
-	if attempts <= 0 {
+	if attempts <= 1 {
 		return nil
 	}
 
@@ -49,10 +50,11 @@ func RetryWaits(attempts int8, delay int32, factor float32) []int32 {
 		factor = 1
 	}
 
-	waits := make([]int32, 0, attempts)
+	retries := attempts - 1
+	waits := make([]int32, 0, retries)
 	cur := FirstRetryDelay(attempts, delay)
 
-	for range attempts {
+	for range retries {
 		waits = append(waits, cur)
 		cur = NextRetryDelay(cur, factor)
 	}

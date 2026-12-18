@@ -31,15 +31,17 @@ func TestNextRetryDelay(t *testing.T) {
 func TestRetryWaits(t *testing.T) {
 	t.Parallel()
 
+	// The attempts count the first run: n attempts make n-1 retries.
 	assert.Nil(t, RetryWaits(0, 30, 2), "no retry")
-	assert.Equal(t, []int32{30}, RetryWaits(1, 30, 2))
-	assert.Equal(t, []int32{30, 60, 120, 240, 480}, RetryWaits(5, 30, 2))
-	assert.Equal(t, []int32{30, 30, 30}, RetryWaits(3, 30, 0), "no factor stored: constant delay")
-	assert.Equal(t, []int32{30, 45, 67, 100}, RetryWaits(4, 30, 1.5), "truncated at each step")
-	assert.Equal(t, []int32{10, 5, 2, 1, 1}, RetryWaits(5, 10, 0.5), "a factor below one shrinks the waits (to a minimum of 1)")
-	assert.Equal(t, []int32{1, 1, 1}, RetryWaits(3, 0, 1), "an empty delay is one second")
+	assert.Nil(t, RetryWaits(1, 30, 2), "one attempt is the first run alone")
+	assert.Equal(t, []int32{30}, RetryWaits(2, 30, 2), "two attempts make one retry")
+	assert.Equal(t, []int32{30, 60, 120, 240}, RetryWaits(5, 30, 2))
+	assert.Equal(t, []int32{30, 30}, RetryWaits(3, 30, 0), "no factor stored: constant delay")
+	assert.Equal(t, []int32{30, 45, 67}, RetryWaits(4, 30, 1.5), "truncated at each step")
+	assert.Equal(t, []int32{10, 5, 2, 1}, RetryWaits(5, 10, 0.5), "a factor below one shrinks the waits (to a minimum of 1)")
+	assert.Equal(t, []int32{1, 1}, RetryWaits(3, 0, 1), "an empty delay is one second")
 
 	waits := RetryWaits(127, 30, 2)
-	assert.Len(t, waits, 127)
-	assert.Equal(t, int32(math.MaxInt32), waits[126], "the waits are capped")
+	assert.Len(t, waits, 126)
+	assert.Equal(t, int32(math.MaxInt32), waits[125], "the waits are capped")
 }

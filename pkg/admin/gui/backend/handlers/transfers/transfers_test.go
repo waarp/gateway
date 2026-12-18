@@ -1111,6 +1111,21 @@ func TestMoment(t *testing.T) {
 	assert.Equal(t, moment{}, momentOf(translate, time.Time{}))
 }
 
+// The card of the retries counts the attempts left, the next run included.
+func TestRetriesMeta(t *testing.T) {
+	t.Parallel()
+
+	catalog := common.NewShell().Catalog()
+
+	for lang, want := range map[string][3]string{
+		"fr": {"Plus de tentative", "1 tentative restante", "3 tentatives restantes"},
+		"en": {"No attempt left", "1 attempt left", "3 attempts left"},
+	} {
+		translate := catalog.Translator(lang)
+		assert.Equal(t, want, [3]string{retriesMeta(translate, 0), retriesMeta(translate, 1), retriesMeta(translate, 3)}, lang)
+	}
+}
+
 func TestDestination(t *testing.T) {
 	t.Parallel()
 

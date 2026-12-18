@@ -12,8 +12,9 @@ Créer un client
    :reqjson string address: L'adresse locale du client (en format [adresse:port]).
    :reqjson object protoConfig: La configuration du client encodé sous forme
       d'un objet JSON. Cet objet dépend du protocole.
-   :reqjson number nbOfAttempts: Le nombre de fois qu'un transfert effectué avec
-      ce client sera retenté automatiquement en cas d'échec.
+   :reqjson number nbOfAttempts: Le nombre total de tentatives d'un transfert
+      effectué avec ce client, la première comprise : 2 donne une reprise
+      automatique en cas d'échec ; 0 ou 1, aucune.
    :reqjson number firstRetryDelay: Le délai (en secondes) entre la tentative
       originale d'un transfert et la première reprise automatique.
    :reqjson number retryIncrementFactor: Le facteur par lequel le délai ci-dessus

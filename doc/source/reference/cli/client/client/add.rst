@@ -38,8 +38,9 @@ Ajoute un nouveau client avec les attributs renseignés.
 
 .. option:: --nb-of-attempts=<ATTEMPTS>
 
-   Le nombre de fois que les transferts effectués avec ce client seront automatiquement
-   retentés en cas d'échec.
+   Le nombre total de tentatives des transferts effectués avec ce client, la
+   première comprise : 2 donne une reprise automatique en cas d'échec ; 0 ou 1,
+   aucune.
 
 .. option:: --first-retry-delay=<DELAY>
 

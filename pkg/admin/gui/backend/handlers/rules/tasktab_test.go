@@ -287,7 +287,7 @@ func TestTaskAdd(t *testing.T) {
 			`id="transfer-using" name="transfer.using" required aria-describedby="transfer-using-h" data-account-filter="transfer-account">`,
 			"Choisissez", `<option value="cli-sftp" data-protocol="sftp">cli-sftp · SFTP</option>`,
 			"<h2 class=\"w-card__title\">Informations de transfert</h2>", `name="info_copy"`, `data-infos`,
-			"<h2 class=\"w-card__title\">Tentatives en cas d&#39;erreur</h2>", "Vides : celles du client.",
+			"<h2 class=\"w-card__title\">Tentatives en cas d&#39;erreur</h2>", "Vides ou à 0 : celles du client.",
 			`name="transfer.nbOfAttempts" value="" type="number" inputmode="numeric" step="1" min="0" max="127"`, "Premier délai (s)",
 			"Facteur de progression du délai", `name="transfer.retryIncrementFactor" value="" type="number" inputmode="decimal" step="any" min="0"`,
 			"1 : délai constant ; 2 : délai doublé à chaque reprise",

@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :bug:`929` L'écran des clients locaux dessinait une reprise de trop. Le
+  nombre de tentatives d'un transfert (``nbOfAttempts``, ``--nb-of-attempts``)
+  compte la première : 2 donne une reprise, 1 aucune. La documentation, les
+  aides et l'interface Web le décrivent désormais ainsi.
 * :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
   combinaison avec l'option de redémarrage des services. Les services sont
   maintenant redémarrés après que l'import lui-même soit complètement terminé,

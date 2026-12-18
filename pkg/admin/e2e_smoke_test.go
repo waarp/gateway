@@ -1344,11 +1344,12 @@ func (s *e2eSession) check(t *testing.T, screen e2eScreen) {
 		require.NoError(t, s.page.Locator(`#attempts`).Fill("5"))
 		require.NoError(t, s.page.Locator(`#delay_s`).Fill("30"))
 		require.NoError(t, s.page.Locator(`#factor`).Fill("2"))
-		assert.Equal(t, 5, s.count(t, `.w-retry__mark`), "one mark per attempt")
-		assert.Equal(t, 5, s.count(t, `.w-retry__rows li`), "one item per attempt")
+		// Five attempts, the first run included, make four retries.
+		assert.Equal(t, 4, s.count(t, `.w-retry__mark`), "one mark per retry")
+		assert.Equal(t, 4, s.count(t, `.w-retry__rows li`), "one item per retry")
 		sentence, err := s.page.Locator(`.w-retry__text`).TextContent()
 		require.NoError(t, err)
-		assert.True(t, strings.HasPrefix(sentence, "5 "), "the sentence counts the attempts: %q", sentence)
+		assert.True(t, strings.HasPrefix(sentence, "4 "), "the sentence counts the retries: %q", sentence)
 
 		for _, c := range []struct {
 			attempts int8

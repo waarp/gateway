@@ -362,9 +362,10 @@ est vide).
        restant possible (:ref:`reference-transfer-info`). Les traitements de
        la règle peuvent les lire.
    * - Tentatives en cas d'erreur
-     - Facultatives : nombre de tentatives, premier délai en secondes,
+     - Facultatives : nombre de tentatives, la première comprise (1 : aucune
+       reprise), premier délai en secondes,
        facteur de progression du délai (1 : délai constant ; 2 : délai doublé
-       à chaque reprise ; décimales acceptées, 0 ou plus) ; vides, celles du
+       à chaque reprise ; décimales acceptées) ; vides ou à 0, celles du
        client. Ces champs numériques portent leurs bornes : le navigateur
        vérifie la valeur avant l'envoi, la Gateway garde le dernier mot.
 

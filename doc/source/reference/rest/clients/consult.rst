@@ -16,8 +16,9 @@ Consulter un client
    :resjson string protocol: Le protocole utilisé par le client.
    :resjson object protoConfig: La configuration du client encodé sous forme
       d'un objet JSON. Cet objet dépend du protocole.
-   :resjson number nbOfAttempts: Le nombre de fois qu'un transfert effectué avec
-      ce client sera retenté automatiquement en cas d'échec.
+   :resjson number nbOfAttempts: Le nombre total de tentatives d'un transfert
+      effectué avec ce client, la première comprise : 2 donne une reprise
+      automatique en cas d'échec ; 0 ou 1, aucune.
    :resjson number firstRetryDelay: Le délai (en secondes) entre la tentative
       originale d'un transfert et la première reprise automatique.
    :resjson number retryIncrementFactor: Le facteur par lequel le délai ci-dessus
