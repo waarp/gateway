@@ -17,7 +17,7 @@ func TestTabList(t *testing.T) {
 	list := NewTabList("/webui/servers/1/auth", q, "q=srv")
 	assert.Equal(t, "/webui/servers/1/auth?q=x&ret=q%3Dsrv", list.Base)
 	assert.Equal(t, map[string]string{"sort": "type", "dir": "desc", "size": "25", "ret": "q=srv"}, list.Hidden)
-	assert.Equal(t, map[string]string{"q": "x", "sort": "type", "dir": "desc", "ret": "q=srv"}, list.PagerHidden)
+	assert.Equal(t, url.Values{"q": {"x"}, "sort": {"type"}, "dir": {"desc"}, "ret": {"q=srv"}}, list.PagerHidden)
 
 	list.Foot("info", q.Bounds(60), q, "/webui/servers/1/auth", "q=srv")
 	assert.Equal(t, DefaultSizes, list.Sizes)

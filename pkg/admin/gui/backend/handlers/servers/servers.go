@@ -308,7 +308,7 @@ type listData struct {
 	Rows         []row
 	Caption      string
 	Pager        *pager
-	PagerHidden  map[string]string
+	PagerHidden  url.Values
 	Sizes        []int // rows-per-page choices, offered as soon as there are rows
 	Size         int
 	Empty        bool // no server at all

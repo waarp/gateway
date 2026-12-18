@@ -271,15 +271,11 @@ func (q *Query) ToolbarHidden() map[string]string {
 }
 
 // PagerHidden is what the list foot form must carry besides the page and the
-// rows per page it sets itself.
-func (q *Query) PagerHidden() map[string]string {
-	hidden := map[string]string{}
-
-	for key, values := range q.Values() {
-		if key != SizeParam {
-			hidden[key] = values[0]
-		}
-	}
+// rows per page it sets itself: every value of every parameter, so that a
+// filter with several values keeps them all.
+func (q *Query) PagerHidden() url.Values {
+	hidden := q.Values()
+	hidden.Del(SizeParam)
 
 	return hidden
 }
@@ -591,11 +587,11 @@ func FailureReason(reason string, err error) string {
 }
 
 // Props is the list foot for the kit: the pager with the hidden fields of
-// the toolbar form and the rows-per-page choices.
-func (p *Pager) Props(hidden map[string]string, sizes []int, size int) gui.PagerProps {
+// its form (PagerHidden) and the rows-per-page choices.
+func (p *Pager) Props(hidden url.Values, sizes []int, size int) gui.PagerProps {
 	return gui.PagerProps{
 		Info: p.Info, Page: p.Page, Pages: p.Pages, PrevURL: p.PrevURL, NextURL: p.NextURL,
-		Hidden: hidden, Sizes: sizes, Size: size,
+		HiddenValues: hidden, Sizes: sizes, Size: size,
 	}
 }
 
@@ -672,7 +668,7 @@ type TabList struct {
 	Dir         string
 	Caption     string
 	Pager       *Pager
-	PagerHidden map[string]string
+	PagerHidden url.Values
 	Sizes       []int
 	Size        int
 	Empty       bool
@@ -686,7 +682,8 @@ type TabList struct {
 func NewTabList(base string, query *Query, carried string) TabList {
 	hidden, pagerHidden := query.ToolbarHidden(), query.PagerHidden()
 	if carried != "" {
-		hidden[RetParam], pagerHidden[RetParam] = carried, carried
+		hidden[RetParam] = carried
+		pagerHidden.Set(RetParam, carried)
 	}
 
 	return TabList{

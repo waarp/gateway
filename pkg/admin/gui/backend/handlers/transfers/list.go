@@ -371,8 +371,8 @@ type listData struct {
 	Rows         []row
 	Caption      string
 	Pager        *liststate.Pager
-	PagerHidden  map[string]string
-	TopHidden    map[string]string // the foot at the top carries the rows per page too
+	PagerHidden  url.Values
+	TopHidden    url.Values // the foot at the top carries the rows per page too
 	Sizes        []int
 	Size         int
 	Empty        bool // no transfer at all
@@ -632,7 +632,7 @@ func (h *Handlers) buildList(translate gui.Translator, query *liststate.Query, w
 	// The foot at the top has no rows-per-page choice: it carries the one in
 	// use.
 	if size := query.Values().Get(liststate.SizeParam); size != "" {
-		data.TopHidden[liststate.SizeParam] = size
+		data.TopHidden.Set(liststate.SizeParam, size)
 	}
 
 	data.Pager = listSpec.Pager(query, translate("transfers.pager",

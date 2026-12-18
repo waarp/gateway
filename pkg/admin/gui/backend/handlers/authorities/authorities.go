@@ -381,7 +381,7 @@ type listData struct {
 	Rows         []row
 	Caption      string
 	Pager        *liststate.Pager
-	PagerHidden  map[string]string
+	PagerHidden  url.Values
 	Sizes        []int
 	Size         int
 	Empty        bool

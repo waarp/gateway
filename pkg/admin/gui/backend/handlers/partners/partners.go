@@ -254,7 +254,7 @@ type listData struct {
 	Rows         []row
 	Caption      string
 	Pager        *pager
-	PagerHidden  map[string]string
+	PagerHidden  url.Values
 	Sizes        []int
 	Size         int
 	Empty        bool // no partner at all

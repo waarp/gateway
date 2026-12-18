@@ -29,6 +29,40 @@ func (f *stubFilters) Count() int {
 	return 1
 }
 
+// stubKinds keeps the parameter "kind" with every value given.
+type stubKinds struct{ Kinds []string }
+
+func (f *stubKinds) Values() url.Values {
+	if len(f.Kinds) == 0 {
+		return url.Values{}
+	}
+
+	return url.Values{"kind": f.Kinds}
+}
+
+func (f *stubKinds) Count() int { return len(f.Kinds) }
+
+// The form of the list foot carries every value of a filter of several
+// values, on a list page as on the tab of a sheet.
+func TestPagerHiddenKeepsEveryValue(t *testing.T) {
+	t.Parallel()
+
+	spec := &Spec{
+		Path: "/things", Cookie: "webui_things_list", Sorts: []string{"name"}, Sizes: []int{10, 25},
+		ParseFilters: func(v url.Values) Filters { return &stubKinds{Kinds: v["kind"]} },
+		FilterParams: []string{"kind"},
+	}
+
+	q := spec.Parse(url.Values{"kind": {"a", "b"}, "size": {"25"}})
+	assert.Equal(t, url.Values{"kind": {"a", "b"}}, q.PagerHidden(), "the rows per page are set by the foot itself")
+
+	props := (&Pager{}).Props(q.PagerHidden(), []int{10, 25}, 25)
+	assert.Equal(t, []string{"a", "b"}, props.HiddenValues["kind"])
+
+	list := NewTabList("/webui/things/1", q, "q=srv")
+	assert.Equal(t, url.Values{"kind": {"a", "b"}, "ret": {"q=srv"}}, list.PagerHidden)
+}
+
 func testSpec() *Spec {
 	return &Spec{
 		Path: "/things", Cookie: "webui_things_list", Sorts: []string{"name", "state"}, Sizes: []int{10, 25},
@@ -59,7 +93,7 @@ func TestQuery(t *testing.T) {
 	assert.Equal(t, 1, q.FiltersCount())
 	assert.Equal(t, "dir=desc&kind=b&page=3&q=srv&size=25&sort=state", q.Encode(q.Page))
 	assert.Equal(t, map[string]string{"sort": "state", "dir": "desc", "size": "25"}, q.ToolbarHidden())
-	assert.Equal(t, map[string]string{"q": "srv", "kind": "b", "sort": "state", "dir": "desc"}, q.PagerHidden())
+	assert.Equal(t, url.Values{"q": {"srv"}, "kind": {"b"}, "sort": {"state"}, "dir": {"desc"}}, q.PagerHidden())
 	assert.Equal(t, q.Encode(q.Page), spec.RetOf(q.Encode(q.Page)).Encode(3), "the carried state reads back")
 
 	dflt := spec.Parse(url.Values{"sort": {"name"}, "dir": {"asc"}, "size": {"10"}, "page": {"1"}, "kind": {"zzz"}})

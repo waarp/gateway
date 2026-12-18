@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`934` Interface Web : une liste filtrée sur plusieurs valeurs d'un même
+  filtre les garde toutes quand on change le nombre de lignes par page ou
+  qu'on saisit une page dans le pied de liste.
 * :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
   combinaison avec l'option de redémarrage des services. Les services sont
   maintenant redémarrés après que l'import lui-même soit complètement terminé,

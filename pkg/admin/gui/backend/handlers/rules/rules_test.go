@@ -263,6 +263,30 @@ func TestList(t *testing.T) {
 	})
 }
 
+// TestListFootKeepsEveryValueOfAFilter: the form of the list foot (rows per
+// page, page typed) carries every value chosen in a filter of several values.
+func TestListFootKeepsEveryValueOfAFilter(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t)
+
+	for i := range 12 {
+		rule := &model.Rule{Name: "regle-" + strconv.Itoa(i), IsSend: i%2 == 0, Path: "chemin-" + strconv.Itoa(i)}
+		require.NoError(t, s.db.Insert(rule).Run())
+	}
+
+	rec := s.get(t, permRead, "/webui/rules?direction=send&direction=receive")
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	body := rec.Body.String()
+	start := strings.Index(body, `<form class="w-pager__nav"`)
+	require.NotEqual(t, -1, start, "the list foot is there: 12 rules, 10 per page")
+
+	foot := body[start : start+strings.Index(body[start:], "</form>")]
+	assert.Contains(t, foot, `<input type="hidden" name="direction" value="send">`)
+	assert.Contains(t, foot, `<input type="hidden" name="direction" value="receive">`)
+}
+
 func TestDetail(t *testing.T) {
 	t.Parallel()
 

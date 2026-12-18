@@ -1084,7 +1084,7 @@ func TestListQuery(t *testing.T) {
 	assert.Equal(t, "srv", q.Q)
 	assert.Equal(t, []string{"sftp", "pesit"}, protoFilter(q).Families)
 	assert.Equal(t, "dir=desc&page=3&protocol=sftp%2Cpesit&q=srv&size=50&sort=address", q.Encode(q.Page))
-	assert.Equal(t, map[string]string{"q": "srv", "protocol": "sftp,pesit", "sort": "address", "dir": "desc"}, q.PagerHidden())
+	assert.Equal(t, url.Values{"q": {"srv"}, "protocol": {"sftp,pesit"}, "sort": {"address"}, "dir": {"desc"}}, q.PagerHidden())
 	assert.Equal(t, q.Encode(q.Page), listSpec.RetOf(q.Encode(q.Page)).Encode(q.Page), "the carried state reads back")
 
 	withTLS := parseListQuery(url.Values{"protocol": {"r66-tls"}, "tls": {"yes"}})
