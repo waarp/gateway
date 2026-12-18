@@ -2,7 +2,9 @@ package common
 
 import (
 	"bytes"
+	"maps"
 	"net/http"
+	"net/url"
 
 	"code.waarp.fr/lib/gui"
 	"github.com/a-h/templ"
@@ -212,13 +214,19 @@ func WebuiURL(path string) string { return constants.WebuiPrefix + path }
 
 // languages builds the language switcher: each entry reloads the current
 // page with the language parameter, which the language middleware then
-// stores in the language cookie.
+// stores in the language cookie. The address of the page is carried when it
+// is bounded as an origin is (MaxOriginLength), the page alone otherwise.
 func languages(r *http.Request, current string) []gui.Language {
 	names := map[string]string{"fr": "Français", "en": "English"}
 	switcher := make([]gui.Language, 0, len(names))
 
+	carried := r.URL.Query()
+	if len(carried.Encode()) > MaxOriginLength {
+		carried = url.Values{}
+	}
+
 	for _, code := range locale.Languages() {
-		query := r.URL.Query()
+		query := maps.Clone(carried)
 		query.Set(constants.LanguageParam, code)
 
 		switcher = append(switcher, gui.Language{

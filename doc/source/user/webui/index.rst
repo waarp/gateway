@@ -122,6 +122,14 @@ Dans le suivi des transferts, la recherche porte sur le nom et le chemin du
 fichier, tels que la liste les affiche, majuscules et minuscules confondues
 mais accents compris, et sur l'identifiant de suivi, exact.
 
+La recherche tient en 255 caractères au plus : le champ n'en accepte pas
+davantage, et une adresse qui en porte plus est coupée à cette longueur. Il en
+va de même de chaque valeur d'un filtre. Des critères trop longs pour un cookie
+du navigateur (4 Ko) ne sont pas conservés pour la session ; l'adresse de la
+page les porte toujours. Les liens de chaque ligne portent les critères de la
+liste pour y revenir ; au-delà de 2 Ko, ils ne les portent plus, et le retour à
+la liste reprend les critères conservés pour la session.
+
 
 Pages de création et de modification
 ====================================

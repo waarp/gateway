@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :bug:`933` Interface Web : la recherche et chaque valeur d'un filtre d'une
+  liste tiennent en 255 caractères, et des critères trop longs ne sont plus
+  recopiés dans chaque ligne ni conservés pour la session (voir
+  :ref:`le guide <user-webui-search>`).
 * :bug:`934` Interface Web : une liste filtrée sur plusieurs valeurs d'un même
   filtre les garde toutes quand on change le nombre de lignes par page ou
   qu'on saisit une page dans le pied de liste.

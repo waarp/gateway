@@ -124,16 +124,22 @@ func IsFamily(key string) bool {
 // FamilyKeyOf reads a family key, from the key of a family or from a protocol
 // key of the product (the addresses of the historic filters); "" when
 // nothing registered matches.
-func FamilyKeyOf(key string) string {
-	if IsFamily(key) {
-		return key
+func FamilyKeyOf(key string) string { return familyKeys()[key] }
+
+// familyKeys maps the keys FamilyKeyOf reads to their family: built once,
+// it reads any number of keys at a constant cost each.
+func familyKeys() map[string]string {
+	keys := map[string]string{}
+
+	for key := range protocols.List() {
+		keys[key] = ProtocolOf(key).Family.Key
 	}
 
-	if protocols.Exists(key) {
-		return ProtocolOf(key).Family.Key
+	for _, family := range Families() {
+		keys[family.Key] = family.Key
 	}
 
-	return ""
+	return keys
 }
 
 // Resolve gives the protocol key of a family with or without TLS: the TLS
