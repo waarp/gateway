@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`953` L'écran des clients locaux calcule les attentes de reprise
+  exactement comme la passerelle. Il s'en écartait pour un facteur de
+  progression non entier, l'écart se cumulant d'une reprise à l'autre.
 * :bug:`929` L'écran des clients locaux dessinait une reprise de trop. Le
   nombre de tentatives d'un transfert (``nbOfAttempts``, ``--nb-of-attempts``)
   compte la première : 2 donne une reprise, 1 aucune. La documentation, les

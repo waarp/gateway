@@ -2,7 +2,7 @@
 // The sentence, the timeline (SVG) and the list of the retries under the retry fields follow the three fields: attempts, delay
 // (hours, minutes, seconds) and growth factor. The attempts count the first run, so there is one retry less. The
 // computation mirrors model.RetryWaits (the pipeline's): the first delay, then each wait multiplied by the factor,
-// truncated to the second, capped; an empty delay is one second.
+// truncated to the second, at least one second, capped; an empty delay is one second.
 // Without JavaScript, the sentence and the list rendered by the server stay. Texts come from the catalogue
 // (data-retry, placeholders filled here).
 (() => {
@@ -18,17 +18,20 @@
   if (!(attempts && factor && dh && dm && ds && text && svg && detail && rows)) return;
   const NS = "http://www.w3.org/2000/svg", MAX = 2147483647, DAY = 86400, YEAR = 365;
 
-  // The waits before each retry, as the model computes them: n attempts, n - 1 retries.
+  // The waits before each retry, as the model computes them: n attempts, n - 1 retries. The factor is the 32-bit
+  // one the gateway stores; the product is a 64-bit one.
   const waits = (n, first, f) => {
     n = Math.max(0, Math.min(127, n | 0));
     if (n <= 1) return [];
     if (!(f > 0)) f = 1;
+    f = Math.fround(f);
     if (first === 0) first = 1;
     const out = [];
     let cur = first;
     for (let k = 0; k < n - 1; k++) {
       out.push(cur);
-      cur = Math.min(MAX, Math.trunc(Math.fround(Math.fround(cur) * Math.fround(f))));
+      const next = cur * f;
+      cur = next >= MAX ? MAX : next <= 1 ? 1 : Math.trunc(next);
     }
     return out;
   };

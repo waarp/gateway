@@ -17,9 +17,9 @@ func FirstRetryDelay(attempts int8, delay int32) int32 {
 }
 
 // NextRetryDelay is the wait before the retry that follows one that waited
-// delay: the delay multiplied by the factor, truncated to the second and
-// capped at the largest 32-bit value (the pipeline applies it after each
-// failed attempt).
+// delay: the delay multiplied by the factor, truncated to the second, at
+// least one second, and capped at the largest 32-bit value (the pipeline
+// applies it after each failed attempt).
 func NextRetryDelay(delay int32, factor float32) int32 {
 	next := float64(delay) * float64(factor)
 

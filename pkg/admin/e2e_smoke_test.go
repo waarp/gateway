@@ -1355,7 +1355,17 @@ func (s *e2eSession) check(t *testing.T, screen e2eScreen) {
 			attempts int8
 			delay    int32
 			factor   float32
-		}{{5, 30, 2}, {3, 0, 1}, {12, 30, 1.5}, {127, 30, 2}, {5, 10, 0.5}, {1, 7, 3}} {
+		}{
+			{5, 30, 2}, {3, 0, 1}, {12, 30, 1.5}, {127, 30, 2}, {5, 10, 0.5}, {1, 7, 3},
+			// A wait under one second is one second: 1 s times 0.5.
+			{3, 1, 0.5},
+			// The product is a 64-bit one: 10 s times the 32-bit 0.7 is
+			// 6.99999988 s, truncated to 6, where a 32-bit product rounds to 7.
+			{3, 10, 0.7},
+			// The previous wait is not rounded to 32 bits: 16777217 s stays
+			// 16777217 s, where a 32-bit float holds 16777216.
+			{3, 16777217, 1},
+		} {
 			// The browser returns whole numbers as int and the others as
 			// float64: everything is compared as int64.
 			got, err := s.page.Evaluate(fmt.Sprintf("window.wRetryWaits(%d, %d, %v)", c.attempts, c.delay, c.factor))

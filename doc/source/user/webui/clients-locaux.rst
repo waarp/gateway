@@ -161,7 +161,8 @@ client* ouvre le même formulaire, pré-rempli. Il se compose de quatre blocs :
        0 ou 1, aucune ; 127 au plus), le délai avant la première reprise, en
        heures, minutes et secondes (vide, la Gateway attend une seconde), et le
        facteur de progression du délai (1 : délai constant ; 2 : délai
-       doublé à chaque reprise). Un transfert fait ainsi une reprise de moins
+       doublé à chaque reprise ; 0,5 : délai divisé par deux, sans descendre
+       sous une seconde). Un transfert fait ainsi une reprise de moins
        que de tentatives. Sous ces trois réglages, une phrase dit combien de
        temps les reprises prennent réellement (pour 5 tentatives, « 4
        reprises : la dernière 7 min 30 s après le premier échec, avec des
