@@ -3,6 +3,10 @@
 Historique des versions
 =======================
 
+* :bug:`954` Le facteur de progression des reprises doit désormais être un
+  nombre fini : une autre valeur faisait échouer l'API REST et l'export JSON.
+  La migration corrige les valeurs enregistrées ; un import contenant un
+  facteur non fini est refusé.
 * :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
   combinaison avec l'option de redémarrage des services. Les services sont
   maintenant redémarrés après que l'import lui-même soit complètement terminé,

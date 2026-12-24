@@ -241,6 +241,7 @@ proto:
   error_number_range: "Indiquez un nombre entier entre {min} et {max}."
   error_decimal_min: "Indiquez un nombre, {min} ou plus (1,5 par exemple)."
   error_decimal_range: "Indiquez un nombre entre {min} et {max}."
+  error_decimal_large: Ce nombre est trop grand. Indiquez-en un plus petit.
   error_duration: "Indiquez des nombres entiers d'heures, de minutes et de secondes."
   options_default: Options par défaut de la passerelle
   options_set_one: 1 option renseignée

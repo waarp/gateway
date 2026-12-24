@@ -236,6 +236,12 @@ func (t *Transfer) BeforeWrite(db database.Access) error {
 		return database.NewValidationError("the transfer is missing an account ID")
 	}
 
+	// A new transfer only: the pipeline keeps writing a transfer under way.
+	if t.ID == 0 && !RetryFactorFits(float64(t.RetryIncrementFactor)) {
+		return database.NewValidationErrorf("the transfer's retry increment factor must be a finite number, not %v",
+			t.RetryIncrementFactor)
+	}
+
 	if err := t.checkMandatoryValues(&rule, protocol); err != nil {
 		return err
 	}

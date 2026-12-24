@@ -100,6 +100,7 @@ type argSpec struct {
 	Kind      argKind
 	Required  bool
 	Min, Max  float64 // bounds of a number, decimals for a decimal argument; Max 0: none
+	Float32   bool    // a decimal the gateway stores in 32 bits
 	Step      float64 // the step of the arrows of a number field; 0: 1 for a whole number, any for a decimal
 	Choices   func() []choiceValue
 	None      string // the catalogue key of the empty choice of an optional argument; "": "None"
@@ -508,7 +509,7 @@ var taskSpecs = []taskFamily{
 						Args: []argSpec{
 							{Name: "nbOfAttempts", Kind: argInt, Min: 0, Max: maxAttempts},
 							{Name: "firstRetryDelay", Kind: argDuration, Seconds: true},
-							{Name: "retryIncrementFactor", Kind: argDecimal},
+							{Name: "retryIncrementFactor", Kind: argDecimal, Float32: true},
 						},
 					},
 					group("execution",
@@ -719,7 +720,7 @@ func (a *argSpec) check() gui.Check {
 // number is the number field of a whole or decimal argument: its bounds and
 // its step, as the browser checks them and the server reads them.
 func (a *argSpec) number() *protoform.Number {
-	return &protoform.Number{Decimal: a.Kind == argDecimal, Min: a.Min, Max: a.Max, Step: a.Step}
+	return &protoform.Number{Decimal: a.Kind == argDecimal, Float32: a.Float32, Min: a.Min, Max: a.Max, Step: a.Step}
 }
 
 // specOf is the description of a type of task, nil for a type the screen

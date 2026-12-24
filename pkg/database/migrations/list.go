@@ -361,4 +361,9 @@ var Migrations = []Change{
 		Up:          ver0_18_0TransfersViewUnionAllUp,
 		Down:        ver0_18_0TransfersViewUnionAllDown,
 	},
+	{ // #69
+		Description: `Bring back to a finite number the growth factors of the retries`,
+		Up:          ver0_18_1RepairRetryFactorsUp,
+		Down:        noop, // the factors repaired keep their schedule
+	},
 }

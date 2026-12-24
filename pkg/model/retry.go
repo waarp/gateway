@@ -16,6 +16,15 @@ func FirstRetryDelay(attempts int8, delay int32) int32 {
 	return delay
 }
 
+// RetryFactorFits reports whether a growth factor of the retries, read as a
+// decimal, is a finite number once stored in the 32 bits of the gateway: the
+// JSON of the REST API and of the export cannot write any other.
+func RetryFactorFits(factor float64) bool {
+	stored := float64(float32(factor))
+
+	return !math.IsInf(stored, 0) && !math.IsNaN(stored)
+}
+
 // NextRetryDelay is the wait before the retry that follows one that waited
 // delay: the delay multiplied by the factor, truncated to the second and
 // capped at the largest 32-bit value (the pipeline applies it after each

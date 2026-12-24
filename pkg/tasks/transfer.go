@@ -40,6 +40,8 @@ var (
 	ErrTransferRuleNotFound    = errors.New("transfer rule not found")
 	ErrTransferClientNotFound  = errors.New("transfer client not found")
 
+	ErrTransferFactorNotFinite = errors.New(`the "retryIncrementFactor" argument must be a finite number in 32 bits`)
+
 	errTransferNeedDBWrite = errors.New("transfer task requires database write access")
 )
 
@@ -66,11 +68,25 @@ type TransferTask struct {
 	client  model.Client
 }
 
-func (t *TransferTask) parseArgs(db database.Access, args map[string]string) error {
+// decodeArgs fills the task with its arguments, and refuses a growth factor
+// of the retries that the transfer could not store.
+func (t *TransferTask) decodeArgs(args map[string]string) error {
 	*t = TransferTask{}
 
 	if err := utils.JSONConvert(args, t); err != nil {
 		return fmt.Errorf("failed to parse the transfer task arguments: %w", err)
+	}
+
+	if !model.RetryFactorFits(float64(t.RetryIncrementFactor)) {
+		return fmt.Errorf("%w, not %q", ErrTransferFactorNotFinite, args["retryIncrementFactor"])
+	}
+
+	return nil
+}
+
+func (t *TransferTask) parseArgs(db database.Access, args map[string]string) error {
+	if err := t.decodeArgs(args); err != nil {
+		return err
 	}
 
 	if t.File == "" {

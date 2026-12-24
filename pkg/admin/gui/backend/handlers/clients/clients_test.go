@@ -557,6 +557,34 @@ func TestNewClient(t *testing.T) {
 	})
 }
 
+// The growth factor of the retries is a decimal the gateway stores in 32 bits:
+// the JSON of the REST API and of the export cannot write a factor that is not
+// a finite number.
+func TestClientFactor(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t)
+
+	for raw, want := range map[string]string{
+		"inf":      "Indiquez un facteur supérieur à 0.",
+		"Infinity": "Indiquez un facteur supérieur à 0.",
+		"nan":      "Indiquez un facteur supérieur à 0.",
+		"0x1p2":    "Indiquez un facteur supérieur à 0.",
+		"1e-50":    "Indiquez un facteur supérieur à 0.",
+		"1e39":     "Ce nombre est trop grand. Indiquez-en un plus petit.",
+	} {
+		rec := s.post(t, permWrite, "/webui/clients/new", url.Values{
+			"name": {"cli-factor"}, "protocol": {"http"}, "attempts": {"3"}, "delay_s": {"10"}, "factor": {raw},
+		})
+		assert.Equalf(t, http.StatusUnprocessableEntity, rec.Code, "%q is refused", raw)
+		assert.Containsf(t, rec.Body.String(), want, "%q", raw)
+	}
+
+	count, err := s.db.Count(&model.Client{}).Run()
+	require.NoError(t, err)
+	assert.Zero(t, count, "nothing created")
+}
+
 func TestEditClient(t *testing.T) {
 	t.Parallel()
 

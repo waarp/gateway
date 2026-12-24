@@ -181,4 +181,7 @@ func testMigrations(t *testing.T, eng *testEngine) {
 
 	// 0.18.0
 	apply(testVer0_18_0TransfersViewUnionAll(t, eng))
+
+	// 0.18.1
+	apply(testVer0_18_1RepairRetryFactors(t, eng))
 }

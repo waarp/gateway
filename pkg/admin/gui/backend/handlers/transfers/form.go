@@ -505,9 +505,9 @@ func (h *Handlers) validate(translate gui.Translator, form *formData) (parsed, b
 }
 
 // factorNumber is the field of the growth factor of the retry delay: a
-// decimal, 0 or more (0: the factor of the client), the same as the
-// retryIncrementFactor argument of the TRANSFER task.
-func factorNumber() *protoform.Number { return &protoform.Number{Decimal: true} }
+// decimal, 0 or more (0: the factor of the client), stored in 32 bits, the
+// same as the retryIncrementFactor argument of the TRANSFER task.
+func factorNumber() *protoform.Number { return &protoform.Number{Decimal: true, Float32: true} }
 
 // retries reads the retries of a client transfer, each one optional: the
 // attempts, the first delay in seconds, the growth factor.

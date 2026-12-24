@@ -2,6 +2,7 @@ package protoform
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -12,9 +13,11 @@ import (
 // a whole number, or a decimal one with Decimal; its bounds (Max 0:
 // none) and the step of its arrows (0: 1 for a whole number, any value for a
 // decimal). The server reads the value with the same bounds (Read); the step
-// only helps the typing.
+// only helps the typing. Float32 marks a decimal the gateway stores in 32
+// bits: a value beyond is refused.
 type Number struct {
 	Decimal  bool
+	Float32  bool
 	Min, Max float64
 	Step     float64
 }
@@ -52,16 +55,26 @@ func (n *Number) MaxAttr() string {
 	return NumberText(n.Max)
 }
 
+// decimalText is how a decimal is written in a field: digits, a sign, a point
+// (the comma replaced) and an exponent. ParseFloat alone also takes "inf",
+// "nan", the hexadecimal notation and underscores.
+var decimalText = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)
+
 // Read reads a typed number within the bounds, a decimal comma accepted; a
 // refusal answers the message of what the field expects, its bounds written as
-// the language reads them.
+// the language reads them. A Float32 decimal is kept as read, in 64 bits, so
+// that 1.1 stays 1.1.
 func (n *Number) Read(translate gui.Translator, raw string) (value float64, msg string) {
 	raw = strings.Replace(strings.TrimSpace(raw), ",", ".", 1)
 
 	var err error
-	if n.Decimal {
+
+	switch {
+	case n.Decimal && !decimalText.MatchString(raw):
+		err = strconv.ErrSyntax
+	case n.Decimal:
 		value, err = strconv.ParseFloat(raw, 64)
-	} else {
+	default:
 		var whole int
 		whole, err = strconv.Atoi(raw)
 		value = float64(whole)
@@ -70,6 +83,8 @@ func (n *Number) Read(translate gui.Translator, raw string) (value float64, msg 
 	switch {
 	case err != nil, math.IsInf(value, 0), math.IsNaN(value), value < n.Min, n.Max != 0 && value > n.Max:
 		return 0, translate(n.messageKey(), "min", n.word(translate, n.Min), "max", n.word(translate, n.Max))
+	case n.Float32 && math.IsInf(float64(float32(value)), 0):
+		return 0, translate("proto.error_decimal_large")
 	}
 
 	return value, ""

@@ -925,6 +925,15 @@ func TestForms(t *testing.T) {
 			assert.NotContains(t, body, `data-key="tf-form-retries"`, "the refused card opens")
 		}
 
+		// The gateway stores the factor in 32 bits: beyond, it would not be a
+		// finite number.
+		rec = s.post(t, permWrite, "/webui/transfers/new", url.Values{fieldFile: {"x.pdf"}, fieldFactor: {"1e39"}})
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "a factor beyond 32 bits is refused")
+		body = rec.Body.String()
+		assert.Contains(t, body, "Ce nombre est trop grand. Indiquez-en un plus petit.")
+		assert.Contains(t, body, `id="factor" name="factor" value="1e39" type="number" inputmode="decimal" step="any" min="0" aria-invalid="true"`,
+			"refused under its field")
+
 		rec = s.post(t, permWrite, "/webui/transfers/new",
 			url.Values{fieldInfoName: {"lot", "lot"}, fieldInfoValue: {"A", "B"}})
 		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)

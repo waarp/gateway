@@ -1,6 +1,7 @@
 package protoform
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -73,9 +74,17 @@ func TestNumber(t *testing.T) {
 		assert.Empty(t, msg)
 		assert.InDelta(t, 0, value, 0, "the minimum is accepted")
 
-		for _, raw := range []string{"-1", "deux", "1,5,2", "inf", "NaN", "1e400", ""} {
+		for _, raw := range []string{
+			"-1", "deux", "1,5,2", "inf", "NaN", "1e400", "", "Infinity", "+inf", "0x1p2", "1_0", ".", "1e", "e3",
+		} {
 			_, msg = factor.Read(translate, raw)
 			assert.Equalf(t, "Indiquez un nombre, 0 ou plus (1,5 par exemple).", msg, "%q is refused", raw)
+		}
+
+		for raw, want := range map[string]string{"1e3": "1000", ".5": "0.5", "5.": "5", "+2": "2", "1,5E-1": "0.15"} {
+			value, msg = factor.Read(translate, raw)
+			assert.Emptyf(t, msg, "%q is a decimal", raw)
+			assert.Equalf(t, want, NumberText(value), "%q", raw)
 		}
 
 		share := Number{Decimal: true, Min: 0.5, Max: 2.5, Step: 0.1}
@@ -95,5 +104,28 @@ func TestNumber(t *testing.T) {
 
 		_, msg = (&Number{Decimal: true, Min: 1}).Read(translate, "0.5")
 		assert.Equal(t, "Indiquez un nombre, 1 ou plus (1,5 par exemple).", msg)
+	})
+
+	t.Run("Given a decimal stored in 32 bits", func(t *testing.T) {
+		t.Parallel()
+
+		factor := Number{Decimal: true, Float32: true}
+
+		_, msg := factor.Read(translate, "1e39")
+		assert.Equal(t, "Ce nombre est trop grand. Indiquez-en un plus petit.", msg, "beyond 32 bits")
+
+		_, msg = factor.Read(translate, "-1e39")
+		assert.Equal(t, "Indiquez un nombre, 0 ou plus (1,5 par exemple).", msg, "the bound comes first")
+
+		value, msg := factor.Read(translate, "1.1")
+		assert.Empty(t, msg)
+		assert.Equal(t, "1.1", NumberText(value), "the value read is kept in 64 bits")
+
+		value, msg = factor.Read(translate, "3.4028234663852886e+38")
+		assert.Empty(t, msg, "the largest 32-bit value")
+		assert.InDelta(t, math.MaxFloat32, value, 0)
+
+		_, msg = (&Number{Decimal: true}).Read(translate, "1e39")
+		assert.Empty(t, msg, "a field stored in 64 bits takes it")
 	})
 }

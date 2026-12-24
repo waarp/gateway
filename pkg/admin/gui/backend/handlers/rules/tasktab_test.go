@@ -468,16 +468,25 @@ func TestTaskAdd(t *testing.T) {
 				"the typed value stays, in its number field")
 		}
 
+		// The gateway stores the factor in 32 bits: beyond, the transfer the
+		// task adds would not have a finite factor.
+		rec := s.post(t, permWrite, path(rule, "/tasks/post/new"), transfer("1e39"))
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "a factor beyond 32 bits is refused")
+		body := rec.Body.String()
+		assert.Contains(t, body, "Ce nombre est trop grand. Indiquez-en un plus petit.")
+		assert.Contains(t, body, `name="transfer.retryIncrementFactor" value="1e39" type="number" inputmode="decimal" step="any" min="0" `+
+			`aria-describedby="transfer-retryIncrementFactor-h" aria-invalid="true">`, "refused under its field")
+
 		assert.Empty(t, s.chain(t, rule, model.ChainPost), "nothing saved")
 
-		rec := s.post(t, permWrite, path(rule, "/tasks/post/new"), transfer("1,5"))
+		rec = s.post(t, permWrite, path(rule, "/tasks/post/new"), transfer("1,5"))
 		require.Equal(t, http.StatusSeeOther, rec.Code, "a decimal comma is accepted")
 
 		got := s.chain(t, rule, model.ChainPost)
 		require.Len(t, got, 1)
 		assert.Equal(t, "1.5", got[0].Args["retryIncrementFactor"], "stored as the product reads it")
 
-		body := s.get(t, permWrite, path(rule, "/tasks/post/0/edit")).Body.String()
+		body = s.get(t, permWrite, path(rule, "/tasks/post/0/edit")).Body.String()
 		assert.Contains(t, body, `name="transfer.retryIncrementFactor" value="1.5" type="number" inputmode="decimal" step="any" min="0"`)
 	})
 

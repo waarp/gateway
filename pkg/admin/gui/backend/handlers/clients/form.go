@@ -132,14 +132,31 @@ func (f *formData) summarize(translate gui.Translator) {
 		retryAttempts = 0
 	}
 
-	retryFactor, err := strconv.ParseFloat(strings.ReplaceAll(value(fieldFactor), ",", "."), 32)
-	if err != nil || retryFactor <= 0 {
+	retryFactor, refused := readFactor(translate, value(fieldFactor))
+	if refused != "" {
 		retryFactor = 1
 	}
 
-	f.RetrySentence = retrySentence(translate, retryAttempts, f.postedDelay(), float32(retryFactor))
-	f.RetryRows = retryTable(translate, retryAttempts, f.postedDelay(), float32(retryFactor))
+	f.RetrySentence = retrySentence(translate, retryAttempts, f.postedDelay(), retryFactor)
+	f.RetryRows = retryTable(translate, retryAttempts, f.postedDelay(), retryFactor)
 	f.RetryTexts = retryTexts(translate)
+}
+
+// readFactor reads the growth factor of the retries as the gateway stores it,
+// in 32 bits: a decimal above 0, and a finite number. It answers the catalogue
+// key of a refusal.
+func readFactor(translate gui.Translator, raw string) (factor float32, refused string) {
+	value, msg := (&protoform.Number{Decimal: true}).Read(translate, raw)
+	factor = float32(value)
+
+	switch {
+	case msg != "" || factor <= 0:
+		return 0, "clients.form.error.factor"
+	case !model.RetryFactorFits(value):
+		return 0, "proto.error_decimal_large"
+	}
+
+	return factor, ""
 }
 
 // postedDelay reads the delay fields as they are, in seconds, for the
@@ -304,12 +321,12 @@ func (f *formData) validate(translate gui.Translator) bool {
 	f.delay = int32(delay)
 
 	if v := value(fieldFactor); v != "" {
-		factor, err := strconv.ParseFloat(strings.ReplaceAll(v, ",", "."), 32)
-		if err != nil || factor <= 0 {
-			fail(fieldFactor, "clients.form.error.factor")
+		factor, refused := readFactor(translate, v)
+		if refused != "" {
+			fail(fieldFactor, refused)
 		}
 
-		f.factor = float32(factor)
+		f.factor = factor
 	}
 
 	if !f.Proto.Validate(translate) {

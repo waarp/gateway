@@ -167,6 +167,19 @@ func TestTransferRun(t *testing.T) {
 			assert.ErrorIs(t, err, ErrTransferClientNotFound)
 		})
 
+		t.Run("Factor that is not a finite number in 32 bits", func(t *testing.T) {
+			for _, factor := range []string{"inf", "-Infinity", "nan", "1e39"} {
+				replaceArg(t, args, "retryIncrementFactor", factor)
+
+				err := (&TransferTask{}).ValidateDB(db, args)
+				require.ErrorIsf(t, err, ErrTransferFactorNotFinite, "%q is refused with the rule", factor)
+				assert.ErrorContains(t, err, `"retryIncrementFactor"`, "the error names the argument")
+
+				err = runner.Run(t.Context(), args, db, logger, transCtx(t), nil)
+				require.ErrorIsf(t, err, ErrTransferFactorNotFinite, "%q is refused when run", factor)
+			}
+		})
+
 		t.Run("With default client", func(t *testing.T) {
 			delete(args, "using")
 

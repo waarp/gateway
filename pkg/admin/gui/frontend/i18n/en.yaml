@@ -242,6 +242,7 @@ proto:
   error_number_range: "Enter a whole number between {min} and {max}."
   error_decimal_min: "Enter a number, {min} or more (1.5 for example)."
   error_decimal_range: "Enter a number between {min} and {max}."
+  error_decimal_large: This number is too large. Enter a smaller one.
   error_duration: "Give whole numbers of hours, minutes and seconds."
   options_default: Default options of the gateway
   options_set_one: 1 option set

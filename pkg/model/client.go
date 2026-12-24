@@ -39,6 +39,11 @@ func (c *Client) BeforeWrite(db database.Access) error {
 		c.RetryIncrementFactor = 1.0
 	}
 
+	if !RetryFactorFits(float64(c.RetryIncrementFactor)) {
+		return database.NewValidationErrorf("the client's retry increment factor must be a finite number, not %v",
+			c.RetryIncrementFactor)
+	}
+
 	if strings.TrimSpace(c.Name) == "" {
 		return database.NewValidationError("the client's name cannot be empty")
 	}
