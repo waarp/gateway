@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"code.waarp.fr/lib/gui"
 	"github.com/goccy/go-yaml"
@@ -51,15 +52,23 @@ func LoadCatalog() (Catalog, error) {
 }
 
 // MustLoadCatalog is LoadCatalog for the initialisation of a handler: the
-// catalogue is embedded, failing to load it is a programming error.
+// catalogue is embedded, failing to load it is a programming error. It is
+// loaded once per process and every handler shares it, so it must only be
+// read.
 func MustLoadCatalog() Catalog {
-	catalog, err := LoadCatalog()
+	catalog, err := sharedCatalog()
 	if err != nil {
 		panic(err)
 	}
 
 	return catalog
 }
+
+// sharedCatalog loads the catalogue on its first call, then returns the same
+// catalogue, or the same error, to every later call.
+//
+//nolint:gochecknoglobals // loaded once, shared by every handler
+var sharedCatalog = sync.OnceValues(LoadCatalog)
 
 // load adds the texts of one language file to the catalogue. A key already
 // holding a text in that language is an error, so that every text has a

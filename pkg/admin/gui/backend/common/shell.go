@@ -23,8 +23,9 @@ type Shell struct {
 	catalog locale.Catalog
 }
 
-// NewShell loads the translation catalogue. As for the other v2
-// initialisations, a loading error is a programming error and panics.
+// NewShell takes the translation catalogue, loaded once for the whole web
+// interface. As for the other v2 initialisations, a loading error is a
+// programming error and panics.
 func NewShell() *Shell {
 	return &Shell{catalog: locale.MustLoadCatalog()}
 }

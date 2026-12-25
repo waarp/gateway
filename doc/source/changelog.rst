@@ -3,6 +3,9 @@
 Historique des versions
 =======================
 
+* :bug:`955` L'interface Web occupe moins de mémoire et démarre plus vite : son
+  catalogue de traductions est chargé une seule fois au démarrage, et non plus
+  une fois par écran.
 * :bug:`942` Correction d'un bug dans le module d'import quand utilisé en
   combinaison avec l'option de redémarrage des services. Les services sont
   maintenant redémarrés après que l'import lui-même soit complètement terminé,

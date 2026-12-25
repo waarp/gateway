@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -30,6 +31,17 @@ func TestCatalogIsComplete(t *testing.T) {
 			assert.NotEmptyf(t, catalog[key][lang], "key %q has no %s text", key, lang)
 		}
 	}
+}
+
+// The handlers load the catalogue once per process: every call returns the same
+// catalogue instead of parsing the language files again.
+func TestMustLoadCatalogLoadsOnce(t *testing.T) {
+	t.Parallel()
+
+	first, second := locale.MustLoadCatalog(), locale.MustLoadCatalog()
+	require.NotEmpty(t, first)
+	assert.Equal(t, reflect.ValueOf(first).Pointer(), reflect.ValueOf(second).Pointer(),
+		"the second call returns the catalogue of the first one")
 }
 
 // Every key called by a template exists in the catalogue, and every key of the
