@@ -57,3 +57,15 @@ func TestWithPermissions(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code)
 	})
 }
+
+// Building the router protects each of its routes by its right: protecting
+// one more route must not read the messages of the refusals again.
+//
+//nolint:paralleltest // AllocsPerRun counts the allocations of the whole process
+func TestWithPermissionsReadsTheMessagesOnce(t *testing.T) {
+	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	withPermissions(model.PermRulesWrite, next) // the first route reads them
+
+	allocs := testing.AllocsPerRun(20, func() { withPermissions(model.PermRulesWrite, next) })
+	assert.LessOrEqual(t, allocs, 2.0, "protecting a route allocates its handler, nothing more")
+}

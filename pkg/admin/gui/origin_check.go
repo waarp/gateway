@@ -40,7 +40,7 @@ func logged(value string) string {
 // the user the likely cause when the interface itself is refused: a reverse
 // proxy that does not forward the Host header as it received it.
 func originCheck(logger *log.Logger) mux.MiddlewareFunc {
-	messages := locale.ParseLocalizationFile(locale.ErrorsFile)[crossOriginKey]
+	messages := locale.ErrorMessages()[crossOriginKey]
 
 	protection := http.NewCrossOriginProtection()
 	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

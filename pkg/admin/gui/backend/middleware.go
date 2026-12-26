@@ -10,7 +10,7 @@ import (
 )
 
 func withPermissions(perm model.PermsMask, next http.Handler) http.HandlerFunc {
-	errorsLocalization := locale.ParseLocalizationFile(locale.ErrorsFile)
+	errorsLocalization := locale.ErrorMessages()
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := common.GetUser(r)

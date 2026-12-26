@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"sync"
 
 	"github.com/goccy/go-yaml"
 
@@ -11,8 +12,9 @@ import (
 	"code.waarp.fr/apps/gateway/gateway/pkg/admin/gui/backend/webfs"
 )
 
-// ErrorsFile holds the messages of the refusals of the web interface.
-const ErrorsFile = "errors.yaml"
+// errorsFile holds the messages of the refusals of the web interface, read
+// through ErrorMessages.
+const errorsFile = "errors.yaml"
 
 type Dictionary map[string]string
 
@@ -29,10 +31,10 @@ func MakeLocalText(language string, locData LocalizationData,
 	return dictionary
 }
 
-func ParseLocalizationFile(filename string) LocalizationData {
+func parseLocalizationFile(filename string) LocalizationData {
 	rawData, opErr := fs.ReadFile(webfs.WebFS, filename)
 	if opErr != nil {
-		panic(fmt.Sprintf("failed to read sidebar localization file: %v", opErr))
+		panic(fmt.Sprintf("failed to read localization file %q: %v", filename, opErr))
 	}
 
 	var localizationData LocalizationData
@@ -43,6 +45,19 @@ func ParseLocalizationFile(filename string) LocalizationData {
 
 	return localizationData
 }
+
+// ErrorMessages returns the messages of the refusals of the web interface.
+// They are read once per process and every route shares them, so they must
+// only be read.
+func ErrorMessages() LocalizationData { return sharedErrorMessages() }
+
+// sharedErrorMessages reads the messages on its first call, then returns the
+// same messages to every later call.
+//
+//nolint:gochecknoglobals // read once, shared by every route
+var sharedErrorMessages = sync.OnceValue(func() LocalizationData {
+	return parseLocalizationFile(errorsFile)
+})
 
 func GetLanguage(r *http.Request) string {
 	//nolint:forcetypeassert //assertion always succeeds
